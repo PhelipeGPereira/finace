@@ -1,0 +1,24 @@
+import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { PrismaModule } from './core/prisma/prisma.module';
+import { AuthModule } from './core/auth/auth.module';
+import { AuthGuard } from './core/auth/auth.guard';
+import { MembershipGuard } from './core/auth/membership.guard';
+import { HealthController } from './core/health/health.controller';
+
+@Module({
+  imports: [PrismaModule, AuthModule],
+  controllers: [HealthController],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: AuthGuard,
+    },
+    // A ordem importa: o MembershipGuard assume que a sessão já foi resolvida.
+    {
+      provide: APP_GUARD,
+      useClass: MembershipGuard,
+    },
+  ],
+})
+export class AppModule {}

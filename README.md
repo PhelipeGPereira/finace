@@ -1,0 +1,78 @@
+# Finace — Controle financeiro pessoal
+
+Aplicação de gestão financeira pessoal: lançamentos, contas, cartões e faturas, recorrências, orçamentos, relatórios e uma **planilha editável** estilo Excel. Moeda BRL, datas e números no padrão brasileiro.
+
+> **Status: F0 (fundação) concluída.** Monorepo, banco, autenticação, shell navegável e CI prontos. Próxima fase: **F1 · Núcleo financeiro**.
+
+## O que já funciona
+
+- Cadastro, login, logout e sessão em cookie httpOnly + CSRF double-submit (Argon2id).
+- `MembershipGuard`: toda requisição autenticada é validada contra o workspace (header `x-workspace-id` permitido).
+- Erros no padrão `application/problem+json` com `code` estável e `requestId`.
+- Health/ready (`/api/v1/health`, `/api/v1/ready`), rate limit, helmet, CORS e logs pino.
+- Schema Prisma completo (12 invariantes do doc 02), primeira migration e seed de demonstração.
+- Frontend com shell (sidebar, topbar, tema claro/escuro), páginas de auth e placeholders dos módulos.
+- `packages/shared`: dinheiro em centavos, datas civis, ciclos de fatura, parcelamento, `deltaFor` e contratos Zod — 50 testes.
+- CI: lint, typecheck, testes, build do frontend e migration + seed contra PostgreSQL 16.
+
+## Documentação
+
+| Doc                                                    | Conteúdo                                                              |
+| ------------------------------------------------------ | --------------------------------------------------------------------- |
+| [00 · Visão e escopo](docs/00-visao-e-escopo.md)       | Análise crítica, melhorias, diferenciais, MoSCoW, personas            |
+| [01 · Arquitetura](docs/01-arquitetura.md)             | Stack, monorepo, camadas, API, segurança, testes, performance, deploy |
+| [02 · Modelo de dados](docs/02-modelo-de-dados.md)     | ERD, entidades, regras de negócio, invariantes, índices               |
+| [03 · Design system](docs/03-design-system.md)         | Tokens, layout, componentes, especificação da planilha, a11y          |
+| [04 · Plano de execução](docs/04-plano-de-execucao.md) | 8 fases, critérios de aceite, cronograma, riscos                      |
+
+## Decisões estruturantes
+
+- **Dinheiro em centavos inteiros** (`BIGINT`) — sem erro de ponto flutuante.
+- **Cartão de crédito é conta-passivo** — pagamento de fatura é transferência, nunca despesa. Elimina dupla contagem por construção.
+- **Datas financeiras são civis** (`DATE`) — sem bugs de fuso horário.
+- **Status "atrasado" é derivado** — nunca fica obsoleto.
+- **Saldo é calculado** por uma única função (`deltaFor`) — sem coluna de saldo dessincronizada.
+- **`workspaceId` desde o dia 1** — multi-usuário vira evolução, não migração.
+
+## Como rodar
+
+Pré-requisitos: Node.js 24+, npm 11+ e Docker.
+
+```bash
+npm install
+docker compose up -d db      # PostgreSQL 16 em localhost:5433
+npm run db:migrate           # aplica as migrations
+npm run db:seed              # dados de demonstração
+npm run dev                  # API :3333 + web :5173
+```
+
+Abra http://localhost:5173 e entre com:
+
+- **E-mail:** `demo@finace.app`
+- **Senha:** `finace@2026`
+
+O seed cria um workspace com contas, cartão, três meses de lançamentos, parcelamentos, faturas, orçamento e meta. Ele é **resetável e destrutivo para o workspace demo** — nunca rode em produção.
+
+## Scripts
+
+| Comando                     | O que faz                           |
+| --------------------------- | ----------------------------------- |
+| `npm run dev`               | API + frontend em paralelo (watch)  |
+| `npm run build`             | Build de shared, backend e frontend |
+| `npm run typecheck`         | Typecheck de todo o monorepo        |
+| `npm run lint`              | ESLint em todo o monorepo           |
+| `npm test`                  | Testes do pacote compartilhado      |
+| `npm run db:up` / `db:down` | Sobe/derruba o PostgreSQL local     |
+| `npm run db:migrate`        | `prisma migrate dev`                |
+| `npm run db:seed`           | Recria os dados de demonstração     |
+| `npm run db:studio`         | Prisma Studio                       |
+
+## Estrutura
+
+```
+backend/            API NestJS + Fastify + Prisma
+frontend/           SPA React 19 + Vite + Tailwind 4 + TanStack
+packages/shared/    Contratos Zod + regras de domínio puras
+docs/               Planejamento
+.github/workflows/  CI
+```

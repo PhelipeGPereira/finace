@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  quality:
+    name: Lint, tipos e testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      # O pacote compartilhado é referenciado por `dist` (workspace): sem o
+      # build, os typechecks de backend/frontend não resolvem os tipos.
+      - run: npm run build -w @finace/shared
+
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test -w @finace/shared
+      - run: npm run build -w frontend
+
+  database:
+    name: Schema, migration e seed
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: finace
+          POSTGRES_PASSWORD: finace
+          POSTGRES_DB: finace
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U finace -d finace"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://finace:finace@localhost:5432/finace?schema=public
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build -w @finace/shared
+
+      # `migrate deploy` usa as migrations versionadas — o CI nunca gera
+      # migration nova. Se schema e migrations divergirem, o job falha.
+      - run: npx prisma migrate deploy --schema backend/prisma/schema.prisma
+      - run: npx prisma validate --schema backend/prisma/schema.prisma
+
+      - run: npm run prisma:seed -w backend
+      - run: npm run build -w backend

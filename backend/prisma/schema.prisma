@@ -1,0 +1,571 @@
+// Schema completo do Finace (F0).
+// Regras estruturais: dinheiro em BigInt (centavos), datas financeiras em @db.Date,
+// workspaceId em toda tabela de dados, status "atrasado" derivado (não existe coluna).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum AccountType {
+  CHECKING
+  SAVINGS
+  WALLET
+  CASH
+  INVESTMENT
+  CREDIT_CARD
+}
+
+enum TxType {
+  INCOME
+  EXPENSE
+  TRANSFER
+}
+
+enum PaymentMethod {
+  CASH
+  DEBIT
+  CREDIT
+  PIX
+  BOLETO
+  TRANSFER
+  OTHER
+}
+
+enum CategoryKind {
+  INCOME
+  EXPENSE
+}
+
+enum Frequency {
+  WEEKLY
+  BIWEEKLY
+  MONTHLY
+  QUARTERLY
+  SEMIANNUAL
+  YEARLY
+}
+
+enum InvoiceStatus {
+  OPEN
+  CLOSED
+  PARTIAL
+  PAID
+  OVERDUE
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum ImportStatus {
+  STAGED
+  REVIEWING
+  IMPORTED
+  FAILED
+}
+
+enum GoalStatus {
+  ACTIVE
+  ACHIEVED
+  PAUSED
+  CANCELED
+}
+
+// ---------------------------------------------------------------------------
+// Identidade e escopo
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  locale       String   @default("pt-BR")
+  timezone     String   @default("America/Sao_Paulo")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  memberships Membership[]
+  sessions    Session[]
+  transactions Transaction[] @relation("CreatedTransactions")
+  auditLogs   AuditLog[]
+}
+
+model Workspace {
+  id        String   @id @default(uuid())
+  name      String
+  currency  String   @default("BRL")
+  timezone  String   @default("America/Sao_Paulo")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships         Membership[]
+  accounts            Account[]
+  categories          Category[]
+  transactions        Transaction[]
+  tags                Tag[]
+  budgets             Budget[]
+  goals               Goal[]
+  recurringRules      RecurringRule[]
+  categorizationRules CategorizationRule[]
+  importBatches       ImportBatch[]
+  attachments         Attachment[]
+  auditLogs           AuditLog[]
+  settings            Setting[]
+  idempotencyRecords  IdempotencyRecord[]
+}
+
+model Membership {
+  id          String   @id @default(uuid())
+  userId      String
+  workspaceId String
+  role        Role     @default(OWNER)
+  createdAt   DateTime @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+  @@index([workspaceId])
+}
+
+model Session {
+  id         String   @id @default(uuid())
+  userId     String
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  lastSeenAt DateTime @default(now())
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// Contas e cartões
+// ---------------------------------------------------------------------------
+
+model Account {
+  id                  String      @id @default(uuid())
+  workspaceId         String
+  name                String
+  type                AccountType
+  institution         String?
+  openingBalanceCents BigInt      @default(0)
+  openingDate         DateTime    @db.Date
+  color               String?
+  icon                String?
+  sortOrder           Int         @default(0)
+  archivedAt          DateTime?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  workspace          Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  creditCard         CreditCard?
+  transactionsOrigin Transaction[] @relation("OriginAccount")
+  transactionsIn     Transaction[] @relation("DestinationAccount")
+  importBatches      ImportBatch[]
+  goals              Goal[]
+  recurringRules     RecurringRule[]
+
+  @@index([workspaceId, archivedAt])
+  @@index([workspaceId, sortOrder])
+}
+
+model CreditCard {
+  id          String   @id @default(uuid())
+  accountId   String   @unique
+  brand       String?
+  last4       String?
+  limitCents  BigInt
+  closingDay  Int
+  dueDay      Int
+  color       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  account  Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  invoices Invoice[]
+  transactions Transaction[]
+}
+
+model Invoice {
+  id             String        @id @default(uuid())
+  creditCardId   String
+  /// Primeiro dia da competência. Ex.: 2026-11-01.
+  referenceMonth DateTime      @db.Date
+  closingDate    DateTime      @db.Date
+  dueDate        DateTime      @db.Date
+  totalCents     BigInt        @default(0)
+  paidCents      BigInt        @default(0)
+  status         InvoiceStatus @default(OPEN)
+  closedAt       DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  creditCard   CreditCard    @relation(fields: [creditCardId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@unique([creditCardId, referenceMonth])
+  @@index([creditCardId, dueDate])
+}
+
+// ---------------------------------------------------------------------------
+// Classificação
+// ---------------------------------------------------------------------------
+
+model Category {
+  id          String       @id @default(uuid())
+  workspaceId String
+  parentId    String?
+  name        String
+  kind        CategoryKind
+  color       String?
+  icon        String?
+  sortOrder   Int          @default(0)
+  archivedAt  DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  workspace            Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  parent               Category?            @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children             Category[]           @relation("CategoryTree")
+  transactions         Transaction[]
+  budgets              Budget[]
+  categorizationRules  CategorizationRule[]
+  recurringRules       RecurringRule[]
+
+  @@index([workspaceId, kind, archivedAt])
+  @@index([workspaceId, parentId])
+}
+
+model Tag {
+  id          String   @id @default(uuid())
+  workspaceId String
+  name        String
+  color       String?
+  createdAt   DateTime @default(now())
+
+  workspace        Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  transactionTags  TransactionTag[]
+
+  @@unique([workspaceId, name])
+}
+
+model TransactionTag {
+  transactionId String
+  tagId         String
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  tag         Tag         @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([transactionId, tagId])
+  @@index([tagId])
+}
+
+model CategorizationRule {
+  id          String   @id @default(uuid())
+  workspaceId String
+  matchField  String   @default("description")
+  pattern     String
+  categoryId  String
+  priority    Int      @default(0)
+  source      String   @default("manual")
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  category  Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, priority])
+}
+
+// ---------------------------------------------------------------------------
+// Lançamentos
+// ---------------------------------------------------------------------------
+
+model Transaction {
+  id          String   @id @default(uuid())
+  workspaceId String
+  type        TxType
+  description String
+  /// Sempre positivo. O sinal é derivado de (type, papel da conta).
+  amountCents BigInt
+  /// Competência (data do fato).
+  date        DateTime @db.Date
+  dueDate     DateTime? @db.Date
+  paidAt      DateTime? @db.Timestamptz(3)
+
+  accountId            String
+  destinationAccountId String?
+  creditCardId         String?
+  invoiceId            String?
+
+  categoryId    String?
+  paymentMethod PaymentMethod @default(PIX)
+  notes         String?
+
+  installmentGroupId String?
+  installmentNumber  Int?
+  installmentTotal   Int?
+
+  recurringRuleId String?
+  /// "2026-11" (mensal), "2026-W45" (semanal), "2026" (anual).
+  occurrenceKey   String?
+
+  importBatchId       String?
+  /// Hash de data+valor+memo para deduplicar importações.
+  externalFingerprint String?
+  refundOfId          String?
+
+  idempotencyKey String?
+  createdById    String?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  workspace          Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  account            Account         @relation("OriginAccount", fields: [accountId], references: [id])
+  destinationAccount Account?        @relation("DestinationAccount", fields: [destinationAccountId], references: [id])
+  creditCard         CreditCard?     @relation(fields: [creditCardId], references: [id], onDelete: SetNull)
+  invoice            Invoice?        @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  category           Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  recurringRule      RecurringRule?  @relation(fields: [recurringRuleId], references: [id], onDelete: SetNull)
+  importBatch        ImportBatch?    @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  createdBy          User?           @relation("CreatedTransactions", fields: [createdById], references: [id], onDelete: SetNull)
+  refundOf           Transaction?    @relation("TransactionRefund", fields: [refundOfId], references: [id], onDelete: SetNull)
+  refunds            Transaction[]   @relation("TransactionRefund")
+
+  tags              TransactionTag[]
+  attachments       Attachment[]
+  goalContributions GoalContribution[]
+
+  @@unique([recurringRuleId, occurrenceKey])
+  @@unique([installmentGroupId, installmentNumber])
+  @@unique([workspaceId, idempotencyKey])
+  @@index([workspaceId, date])
+  @@index([workspaceId, accountId, date])
+  @@index([workspaceId, categoryId, date])
+  @@index([workspaceId, externalFingerprint])
+  @@index([invoiceId])
+  @@index([workspaceId, deletedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Recorrência
+// ---------------------------------------------------------------------------
+
+model RecurringRule {
+  id                  String        @id @default(uuid())
+  workspaceId         String
+  type                TxType
+  description         String
+  amountCents         BigInt
+  accountId           String
+  categoryId          String?
+  paymentMethod       PaymentMethod @default(PIX)
+  frequency           Frequency
+  interval            Int           @default(1)
+  dayOfMonth          Int?
+  weekday             Int?
+  startDate           DateTime      @db.Date
+  endDate             DateTime?     @db.Date
+  maxOccurrences      Int?
+  autoPost            Boolean       @default(false)
+  nextRunAt           DateTime      @db.Date
+  active              Boolean       @default(true)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  workspace  Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  category   Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  account    Account       @relation(fields: [accountId], references: [id])
+  transactions Transaction[]
+
+  @@index([workspaceId, active, nextRunAt])
+}
+
+// ---------------------------------------------------------------------------
+// Planejamento
+// ---------------------------------------------------------------------------
+
+model Budget {
+  id          String   @id @default(uuid())
+  workspaceId String
+  categoryId  String
+  year        Int
+  /// 1–12; 0 representa o plano anual.
+  month       Int
+  plannedCents BigInt  @default(0)
+  rollover    Boolean  @default(false)
+  alertAt     Int      @default(80)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  category  Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, categoryId, year, month])
+  @@index([workspaceId, year, month])
+}
+
+model Goal {
+  id                  String     @id @default(uuid())
+  workspaceId         String
+  name                String
+  targetCents         BigInt
+  targetDate          DateTime?  @db.Date
+  accountId           String?
+  color               String?
+  monthsOfExpenses    Int?
+  status              GoalStatus @default(ACTIVE)
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  workspace     Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  account       Account?           @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  contributions GoalContribution[]
+
+  @@index([workspaceId, status])
+}
+
+model GoalContribution {
+  id            String   @id @default(uuid())
+  goalId        String
+  transactionId String?
+  amountCents   BigInt
+  date          DateTime @db.Date
+  createdAt     DateTime @default(now())
+
+  goal        Goal         @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  transaction Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  @@index([goalId, date])
+}
+
+// ---------------------------------------------------------------------------
+// Importação
+// ---------------------------------------------------------------------------
+
+model ImportBatch {
+  id          String       @id @default(uuid())
+  workspaceId String
+  accountId   String
+  format      String
+  filename    String
+  columnMap   Json?
+  status      ImportStatus @default(STAGED)
+  rowsTotal   Int          @default(0)
+  rowsImported Int         @default(0)
+  rowsSkipped Int          @default(0)
+  errors      Json?
+  createdAt   DateTime     @default(now())
+  completedAt DateTime?
+
+  workspace    Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  account      Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  stagedRows   StagedRow[]
+  transactions Transaction[]
+
+  @@index([workspaceId, createdAt])
+}
+
+model StagedRow {
+  id             String   @id @default(uuid())
+  batchId        String
+  lineNumber     Int
+  raw            Json
+  parsed         Json?
+  fingerprint    String?
+  duplicateOfId  String?
+  decision       String?
+  createdAt      DateTime @default(now())
+
+  batch ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, lineNumber])
+  @@index([fingerprint])
+}
+
+// ---------------------------------------------------------------------------
+// Infra transversal
+// ---------------------------------------------------------------------------
+
+model Attachment {
+  id            String   @id @default(uuid())
+  workspaceId   String
+  transactionId String?
+  filename      String
+  mime          String
+  sizeBytes     Int
+  sha256        String
+  storageKey    String
+  createdAt     DateTime @default(now())
+
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  transaction Transaction? @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([transactionId])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  workspaceId String
+  actorId     String?
+  entity      String
+  entityId    String
+  action      String
+  diff        Json?
+  at          DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor     User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, at])
+  @@index([workspaceId, entity, entityId])
+}
+
+model IdempotencyRecord {
+  id             String   @id @default(uuid())
+  workspaceId    String
+  key            String
+  endpoint       String
+  responseHash   String?
+  responseBody   Json?
+  createdAt      DateTime @default(now())
+  expiresAt      DateTime
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, key, endpoint])
+  @@index([expiresAt])
+}
+
+model Setting {
+  id          String   @id @default(uuid())
+  workspaceId String
+  key         String
+  value       Json
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, key])
+}

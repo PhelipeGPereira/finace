@@ -1,0 +1,328 @@
+import { z } from 'zod';
+import {
+  ACCOUNT_TYPES,
+  CATEGORY_KINDS,
+  FREQUENCIES,
+  INVOICE_STATUSES,
+  PAYMENT_METHODS,
+  ROLES,
+  TX_TYPES,
+} from './enums';
+
+// ---------------------------------------------------------------------------
+// Primitivos
+// ---------------------------------------------------------------------------
+
+export const civilDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use o formato AAAA-MM-DD');
+
+export const hexColorSchema = z
+  .string()
+  .regex(/^#[0-9a-fA-F]{6}$/, 'Cor deve estar no formato #RRGGBB');
+
+/** Dinheiro sempre em centavos inteiros. A API nunca recebe "1.234,56". */
+export const centsSchema = z
+  .number({ invalid_type_error: 'Valor deve ser numérico (centavos)' })
+  .int('Valor deve ser inteiro de centavos')
+  .safe('Valor excede o limite suportado');
+
+export const positiveCentsSchema = centsSchema.positive('Valor deve ser maior que zero');
+export const nonNegativeCentsSchema = centsSchema.min(0, 'Valor não pode ser negativo');
+
+export const idSchema = z.string().uuid('Identificador inválido');
+
+// ---------------------------------------------------------------------------
+// Autenticação
+// ---------------------------------------------------------------------------
+
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(5, 'Informe um e-mail')
+  .max(254, 'E-mail muito longo')
+  .email('E-mail inválido');
+
+export const passwordSchema = z
+  .string()
+  .min(10, 'A senha precisa ter ao menos 10 caracteres')
+  .max(128, 'A senha pode ter no máximo 128 caracteres');
+
+export const registerSchema = z.object({
+  name: z.string().trim().min(2, 'Informe seu nome').max(80),
+  email: emailSchema,
+  password: passwordSchema,
+});
+
+export const loginSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, 'Informe a senha').max(128),
+});
+
+export type RegisterInput = z.infer<typeof registerSchema>;
+export type LoginInput = z.infer<typeof loginSchema>;
+
+// ---------------------------------------------------------------------------
+// Contas
+// ---------------------------------------------------------------------------
+
+export const accountTypeSchema = z.enum(ACCOUNT_TYPES);
+
+export const createAccountSchema = z.object({
+  name: z.string().trim().min(1, 'Informe o nome da conta').max(80),
+  type: accountTypeSchema,
+  institution: z.string().trim().max(80).optional(),
+  openingBalanceCents: centsSchema.default(0),
+  openingDate: civilDateSchema.optional(),
+  color: hexColorSchema.optional(),
+  icon: z.string().trim().max(40).optional(),
+});
+
+export const updateAccountSchema = createAccountSchema.partial().extend({
+  archived: z.boolean().optional(),
+});
+
+export type CreateAccountInput = z.infer<typeof createAccountSchema>;
+export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
+
+// ---------------------------------------------------------------------------
+// Categorias e tags
+// ---------------------------------------------------------------------------
+
+export const categoryKindSchema = z.enum(CATEGORY_KINDS);
+
+export const createCategorySchema = z.object({
+  name: z.string().trim().min(1, 'Informe o nome').max(60),
+  kind: categoryKindSchema,
+  parentId: idSchema.nullish(),
+  color: hexColorSchema.optional(),
+  icon: z.string().trim().max(40).optional(),
+  sortOrder: z.number().int().min(0).max(9999).optional(),
+});
+
+export const updateCategorySchema = createCategorySchema.partial().extend({
+  archived: z.boolean().optional(),
+});
+
+export const createTagSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  color: hexColorSchema.optional(),
+});
+
+export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
+export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
+
+// ---------------------------------------------------------------------------
+// Lançamentos
+// ---------------------------------------------------------------------------
+
+export const txTypeSchema = z.enum(TX_TYPES);
+export const paymentMethodSchema = z.enum(PAYMENT_METHODS);
+
+const transactionBase = z.object({
+  description: z.string().trim().min(1, 'Informe uma descrição').max(160),
+  amountCents: positiveCentsSchema,
+  type: txTypeSchema,
+  date: civilDateSchema,
+  dueDate: civilDateSchema.nullish(),
+  paidAt: z.string().datetime().nullish(),
+  accountId: idSchema,
+  destinationAccountId: idSchema.nullish(),
+  categoryId: idSchema.nullish(),
+  paymentMethod: paymentMethodSchema.default('PIX'),
+  notes: z.string().trim().max(2000).nullish(),
+  installments: z.number().int().min(1).max(60).optional(),
+  tagIds: z.array(idSchema).max(20).optional(),
+});
+
+/**
+ * Transferência: uma linha, duas contas, sem categoria.
+ * O refine aqui vale para API e formulário — a regra é a mesma.
+ */
+export const createTransactionSchema = transactionBase.superRefine((value, ctx) => {
+  if (value.type === 'TRANSFER') {
+    if (!value.destinationAccountId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['destinationAccountId'],
+        message: 'Transferência precisa de uma conta de destino.',
+      });
+    } else if (value.destinationAccountId === value.accountId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['destinationAccountId'],
+        message: 'A conta de destino deve ser diferente da origem.',
+      });
+    }
+    if (value.categoryId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['categoryId'],
+        message: 'Transferência não recebe categoria.',
+      });
+    }
+    if (value.installments && value.installments > 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['installments'],
+        message: 'Transferência não pode ser parcelada.',
+      });
+    }
+  } else {
+    if (value.destinationAccountId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['destinationAccountId'],
+        message: 'Apenas transferências têm conta de destino.',
+      });
+    }
+    if (value.installments && value.installments > 1 && value.type !== 'EXPENSE') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['installments'],
+        message: 'Apenas despesas podem ser parceladas.',
+      });
+    }
+  }
+});
+
+export const updateTransactionSchema = transactionBase
+  .partial()
+  .extend({ expectedUpdatedAt: z.string().datetime().optional() });
+
+export const txStatusFilterSchema = z.enum(['PAID', 'PENDING', 'OVERDUE']);
+
+export const listTransactionsQuerySchema = z.object({
+  cursor: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  from: civilDateSchema.optional(),
+  to: civilDateSchema.optional(),
+  accountId: z.union([idSchema, z.array(idSchema)]).optional(),
+  categoryId: z.union([idSchema, z.array(idSchema)]).optional(),
+  type: txTypeSchema.optional(),
+  status: txStatusFilterSchema.optional(),
+  q: z.string().trim().max(120).optional(),
+  sort: z.enum(['date', 'amount', 'description', 'createdAt']).default('date'),
+  direction: z.enum(['asc', 'desc']).default('desc'),
+});
+
+export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
+export type UpdateTransactionInput = z.infer<typeof updateTransactionSchema>;
+export type ListTransactionsQuery = z.infer<typeof listTransactionsQuerySchema>;
+
+// ---------------------------------------------------------------------------
+// Cartões e faturas
+// ---------------------------------------------------------------------------
+
+export const createCreditCardSchema = z.object({
+  accountId: idSchema,
+  brand: z.string().trim().max(30).optional(),
+  last4: z
+    .string()
+    .regex(/^\d{4}$/, 'Informe os 4 últimos dígitos')
+    .optional(),
+  limitCents: nonNegativeCentsSchema,
+  closingDay: z.number().int().min(1).max(31),
+  dueDay: z.number().int().min(1).max(31),
+  color: hexColorSchema.optional(),
+});
+
+export const updateCreditCardSchema = createCreditCardSchema.omit({ accountId: true }).partial();
+
+export const payInvoiceSchema = z.object({
+  invoiceId: idSchema,
+  accountId: idSchema,
+  amountCents: positiveCentsSchema,
+  date: civilDateSchema,
+});
+
+export const invoiceStatusSchema = z.enum(INVOICE_STATUSES);
+
+export type CreateCreditCardInput = z.infer<typeof createCreditCardSchema>;
+export type PayInvoiceInput = z.infer<typeof payInvoiceSchema>;
+
+// ---------------------------------------------------------------------------
+// Recorrências
+// ---------------------------------------------------------------------------
+
+export const frequencySchema = z.enum(FREQUENCIES);
+
+export const createRecurringRuleSchema = z.object({
+  type: txTypeSchema.refine((type) => type !== 'TRANSFER', {
+    message: 'Recorrência é apenas para receitas e despesas.',
+  }),
+  description: z.string().trim().min(1).max(160),
+  amountCents: positiveCentsSchema,
+  accountId: idSchema,
+  categoryId: idSchema.nullish(),
+  paymentMethod: paymentMethodSchema.default('PIX'),
+  frequency: frequencySchema,
+  interval: z.number().int().min(1).max(12).default(1),
+  dayOfMonth: z.number().int().min(1).max(31).optional(),
+  weekday: z.number().int().min(0).max(6).optional(),
+  startDate: civilDateSchema,
+  endDate: civilDateSchema.nullish(),
+  maxOccurrences: z.number().int().min(1).max(600).nullish(),
+  autoPost: z.boolean().default(false),
+});
+
+export type CreateRecurringRuleInput = z.infer<typeof createRecurringRuleSchema>;
+
+// ---------------------------------------------------------------------------
+// Orçamentos e metas
+// ---------------------------------------------------------------------------
+
+export const upsertBudgetSchema = z.object({
+  categoryId: idSchema,
+  year: z.number().int().min(2000).max(2100),
+  /** 0 = plano anual. */
+  month: z.number().int().min(0).max(12),
+  plannedCents: nonNegativeCentsSchema,
+  rollover: z.boolean().default(false),
+  alertAt: z.number().int().min(1).max(100).default(80),
+});
+
+export const createGoalSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  targetCents: positiveCentsSchema,
+  targetDate: civilDateSchema.nullish(),
+  accountId: idSchema.nullish(),
+  color: hexColorSchema.optional(),
+  monthsOfExpenses: z.number().int().min(1).max(36).nullish(),
+});
+
+export const contributeToGoalSchema = z.object({
+  goalId: idSchema,
+  amountCents: positiveCentsSchema,
+  date: civilDateSchema,
+});
+
+export type UpsertBudgetInput = z.infer<typeof upsertBudgetSchema>;
+export type CreateGoalInput = z.infer<typeof createGoalSchema>;
+
+// ---------------------------------------------------------------------------
+// Importação
+// ---------------------------------------------------------------------------
+
+export const columnMappingSchema = z.object({
+  date: z.string(),
+  description: z.string(),
+  amount: z.string(),
+  category: z.string().nullish(),
+  notes: z.string().nullish(),
+  externalId: z.string().nullish(),
+});
+
+export const confirmImportSchema = z.object({
+  batchId: idSchema,
+  accountId: idSchema,
+  mapping: columnMappingSchema,
+  invertedSign: z.boolean().default(false),
+});
+
+export type ConfirmImportInput = z.infer<typeof confirmImportSchema>;
+
+// ---------------------------------------------------------------------------
+// Membros
+// ---------------------------------------------------------------------------
+
+export const roleSchema = z.enum(ROLES);

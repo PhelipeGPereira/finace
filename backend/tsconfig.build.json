@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist",
+    // `nest start --watch` apaga o `dist` antes de compilar; com incremental
+    // ligado o tsc reusa um tsbuildinfo antigo e não reemite os arquivos,
+    // deixando o `dist` incompleto.
+    "incremental": false
+  },
+  "include": ["src"],
+  "exclude": ["node_modules", "dist", "test", "**/*.test.ts"]
+}
