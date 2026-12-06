@@ -53,7 +53,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
 
       <div
         className="hidden items-center gap-1.5 rounded-md border bg-surface px-2.5 py-1.5 text-[13px] text-fg-muted sm:flex"
-        title="O seletor de período global chega na F1"
+        title="O seletor de período global chega na F4"
       >
         <CalendarDays className="size-3.5" aria-hidden />
         <span className="capitalize">{formatMonthYear(todayCivil())}</span>

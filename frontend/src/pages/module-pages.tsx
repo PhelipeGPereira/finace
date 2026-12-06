@@ -19,7 +19,7 @@ export function TransactionsPage() {
       planned={[
         'Lista paginada com filtros por período, conta, categoria e status',
         'Criação e edição em drawer, com validação compartilhada',
-        'Despesas parceladas com divisão exata de centavos',
+        'Categorias em árvore de dois níveis, com arquivamento',
         'Transferências entre contas sem contar como despesa',
         'Estado derivado: pago, pendente e atrasado',
         'Ações em lote e desfazer com segurança',
@@ -34,7 +34,7 @@ export function SpreadsheetPage() {
       title="Planilha"
       description="Edição em linha, no ritmo de uma planilha — mas com regras de verdade."
       icon={Table2}
-      phase="F2"
+      phase="F5"
       planned={[
         'Grade com edição inline, teclado e seleção em intervalo',
         'Cálculo de saldo por linha e por mês',
@@ -53,7 +53,7 @@ export function AccountsPage() {
       title="Contas"
       description="Saldos confiáveis por conta, cartão e instituição."
       icon={Wallet}
-      phase="F3"
+      phase="F1"
       planned={[
         'Contas correntes, poupança, dinheiro e investimentos',
         'Saldo inicial e saldo derivado dos lançamentos',
@@ -71,7 +71,7 @@ export function CardsPage() {
       title="Cartões"
       description="Faturas que fecham e vencem na data certa, inclusive em fevereiro."
       icon={CreditCard}
-      phase="F4"
+      phase="F2"
       planned={[
         'Ciclo de fatura com dia de fechamento e vencimento',
         'Compra no dia do fechamento entra na fatura correta',
@@ -89,7 +89,7 @@ export function BudgetsPage() {
       title="Orçamentos"
       description="Planejar por categoria e comparar com o realizado."
       icon={Target}
-      phase="F5"
+      phase="F6"
       planned={[
         'Orçamento mensal e plano anual por categoria',
         'Consumo por competência e alertas configuráveis',
@@ -107,7 +107,7 @@ export function GoalsPage() {
       title="Metas"
       description="Reserva de emergência, viagem, entrada do apartamento."
       icon={PiggyBank}
-      phase="F5"
+      phase="F6"
       planned={[
         'Meta com valor-alvo e data opcional',
         'Aportes vinculados a uma conta',

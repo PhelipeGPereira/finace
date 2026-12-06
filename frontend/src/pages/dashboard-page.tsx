@@ -25,11 +25,11 @@ import { cn } from '@/lib/cn';
 
 const MODULES = [
   { to: '/lancamentos', label: 'Lançamentos', icon: ArrowLeftRight, phase: 'F1' },
-  { to: '/planilha', label: 'Planilha', icon: Table2, phase: 'F2' },
-  { to: '/contas', label: 'Contas', icon: Wallet, phase: 'F3' },
-  { to: '/cartoes', label: 'Cartões', icon: CreditCard, phase: 'F4' },
-  { to: '/orcamentos', label: 'Orçamentos', icon: Target, phase: 'F5' },
+  { to: '/contas', label: 'Contas', icon: Wallet, phase: 'F1' },
+  { to: '/cartoes', label: 'Cartões', icon: CreditCard, phase: 'F2' },
   { to: '/relatorios', label: 'Relatórios', icon: BarChart3, phase: 'F6' },
+  { to: '/planilha', label: 'Planilha', icon: Table2, phase: 'F5' },
+  { to: '/orcamentos', label: 'Orçamentos', icon: Target, phase: 'F6' },
 ] as const;
 
 function StatusRow({
@@ -91,7 +91,7 @@ export function DashboardPage() {
             <div className="space-y-1">
               <CardTitle>Seu mês começa aqui</CardTitle>
               <p className="text-[13px] text-fg-muted">
-                O painel financeiro entra na F1, ligado aos lançamentos reais.
+                Os KPIs e gráficos chegam na F4, ligados aos dados reais dos lançamentos.
               </p>
             </div>
             <LayoutDashboard className="size-5 shrink-0 text-fg-muted" aria-hidden />
@@ -101,7 +101,7 @@ export function DashboardPage() {
               <EmptyState
                 icon={LayoutDashboard}
                 title="Ainda sem números para mostrar"
-                description="Na F1 este espaço recebe saldo das contas, entradas e saídas do mês, faturas em aberto, orçamento consumido e a evolução dos últimos meses — tudo vindo das mesmas consultas dos relatórios."
+                description="Na F4 este espaço recebe saldo das contas, entradas e saídas do mês, faturas em aberto, orçamento consumido e a evolução dos últimos meses — tudo vindo das mesmas consultas dos relatórios."
                 action={
                   <Button variant="secondary" size="sm" disabled>
                     Novo lançamento na F1

@@ -20,6 +20,10 @@ jobs:
   quality:
     name: Lint, tipos e testes
     runs-on: ubuntu-latest
+    env:
+      # `prisma generate` valida o schema, que declara `env("DATABASE_URL")`.
+      # Nenhuma conexão é aberta neste job: a URL é só um marcador.
+      DATABASE_URL: postgresql://finace:finace@localhost:5432/finace?schema=public
     steps:
       - uses: actions/checkout@v4
 
@@ -33,6 +37,10 @@ jobs:
       # O pacote compartilhado é referenciado por `dist` (workspace): sem o
       # build, os typechecks de backend/frontend não resolvem os tipos.
       - run: npm run build -w @finace/shared
+
+      # O Prisma Client é gerado a partir do schema versionado; sem isso o
+      # typecheck do backend não enxerga os tipos do banco.
+      - run: npm run db:generate
 
       - run: npm run lint
       - run: npm run typecheck
@@ -70,6 +78,7 @@ jobs:
 
       - run: npm ci
       - run: npm run build -w @finace/shared
+      - run: npm run db:generate
 
       # `migrate deploy` usa as migrations versionadas — o CI nunca gera
       # migration nova. Se schema e migrations divergirem, o job falha.
