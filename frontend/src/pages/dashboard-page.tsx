@@ -24,12 +24,12 @@ import { fetchSystemStatus } from '@/lib/api';
 import { cn } from '@/lib/cn';
 
 const MODULES = [
-  { to: '/lancamentos', label: 'Lançamentos', icon: ArrowLeftRight, phase: 'F1' },
-  { to: '/contas', label: 'Contas', icon: Wallet, phase: 'F1' },
-  { to: '/cartoes', label: 'Cartões', icon: CreditCard, phase: 'F2' },
-  { to: '/relatorios', label: 'Relatórios', icon: BarChart3, phase: 'F6' },
-  { to: '/planilha', label: 'Planilha', icon: Table2, phase: 'F5' },
-  { to: '/orcamentos', label: 'Orçamentos', icon: Target, phase: 'F6' },
+  { to: '/lancamentos', label: 'Lançamentos', icon: ArrowLeftRight, phase: 'F1', ready: true },
+  { to: '/contas', label: 'Contas', icon: Wallet, phase: 'F1', ready: true },
+  { to: '/cartoes', label: 'Cartões', icon: CreditCard, phase: 'F2', ready: false },
+  { to: '/relatorios', label: 'Relatórios', icon: BarChart3, phase: 'F6', ready: false },
+  { to: '/planilha', label: 'Planilha', icon: Table2, phase: 'F5', ready: false },
+  { to: '/orcamentos', label: 'Orçamentos', icon: Target, phase: 'F6', ready: false },
 ] as const;
 
 function StatusRow({
@@ -103,9 +103,11 @@ export function DashboardPage() {
                 title="Ainda sem números para mostrar"
                 description="Na F4 este espaço recebe saldo das contas, entradas e saídas do mês, faturas em aberto, orçamento consumido e a evolução dos últimos meses — tudo vindo das mesmas consultas dos relatórios."
                 action={
-                  <Button variant="secondary" size="sm" disabled>
-                    Novo lançamento na F1
-                  </Button>
+                  <Link to="/lancamentos">
+                    <Button variant="secondary" size="sm">
+                      Ir para lançamentos
+                    </Button>
+                  </Link>
                 }
               />
             </div>
@@ -149,7 +151,7 @@ export function DashboardPage() {
       <section className="space-y-3">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-[13px] font-medium uppercase tracking-wide text-fg-muted">Módulos</h2>
-          <p className="text-xs text-fg-muted">F0 entregue · próximas fases abaixo</p>
+          <p className="text-xs text-fg-muted">F1 entregue · próximas fases abaixo</p>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -167,7 +169,9 @@ export function DashboardPage() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[13px] font-medium text-fg">{module.label}</span>
-                <span className="block text-xs text-fg-muted">Planejado para {module.phase}</span>
+                <span className="block text-xs text-fg-muted">
+                  {module.ready ? 'Disponível agora' : `Planejado para ${module.phase}`}
+                </span>
               </span>
               <span className="text-xs font-medium text-fg-muted transition-colors group-hover:text-accent">
                 Abrir

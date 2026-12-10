@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTheme, type Theme } from '@/components/theme/theme-provider';
 import { useLogout, useMe } from '@/features/auth/hooks';
+import { CategoriesSection } from '@/features/categories/categories-section';
 import { cn } from '@/lib/cn';
 
 const ROLE_LABELS: Record<string, string> = {
@@ -49,7 +50,7 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-5xl space-y-6">
       <PageHeader
         title="Configurações"
         description="Conta, espaço de trabalho e preferências deste navegador."
@@ -99,6 +100,8 @@ export function SettingsPage() {
           </CardContent>
         </Card>
       </div>
+
+      <CategoriesSection />
 
       <Card>
         <CardHeader>

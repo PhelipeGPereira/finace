@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { civil } from './dates';
 import type { TxType } from './enums';
-import { deltaFor, deriveStatus, splitInstallments, validateTransferShape } from './transactions';
+import {
+  deltaFor,
+  deriveStatus,
+  splitInstallments,
+  validateTransferShape,
+  accountTotals,
+} from './transactions';
 
 const bank = { id: 'bank', type: 'CHECKING' };
 const card = { id: 'card', type: 'CREDIT_CARD' };
@@ -123,5 +129,27 @@ describe('validateTransferShape', () => {
       destinationAccountId: 'b',
     });
     expect(errors[0]).toContain('Apenas transferências');
+  });
+});
+
+describe('accountTotals', () => {
+  it('separa ativos de dívida de cartão', () => {
+    expect(accountTotals([100000, -25000, 5000])).toEqual({
+      assetsCents: 105000,
+      liabilitiesCents: 25000,
+      netCents: 80000,
+    });
+  });
+
+  it('sem dívida, patrimônio é a soma dos saldos', () => {
+    expect(accountTotals([1000, 2000])).toEqual({
+      assetsCents: 3000,
+      liabilitiesCents: 0,
+      netCents: 3000,
+    });
+  });
+
+  it('lista vazia é patrimônio zero', () => {
+    expect(accountTotals([])).toEqual({ assetsCents: 0, liabilitiesCents: 0, netCents: 0 });
   });
 });

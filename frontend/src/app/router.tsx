@@ -21,14 +21,14 @@ import { isUnauthorized } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { DashboardPage } from '@/pages/dashboard-page';
 import {
-  AccountsPage,
   BudgetsPage,
   CardsPage,
   GoalsPage,
   ReportsPage,
   SpreadsheetPage,
-  TransactionsPage,
 } from '@/pages/module-pages';
+import { AccountsPage } from '@/features/accounts/accounts-page';
+import { TransactionsPage } from '@/features/transactions/transactions-page';
 import { SettingsPage } from '@/pages/settings-page';
 import type { QueryClient } from '@tanstack/react-query';
 

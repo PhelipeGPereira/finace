@@ -5,9 +5,20 @@ import { AuthModule } from './core/auth/auth.module';
 import { AuthGuard } from './core/auth/auth.guard';
 import { MembershipGuard } from './core/auth/membership.guard';
 import { HealthController } from './core/health/health.controller';
+import { AccountsModule } from './modules/accounts/accounts.module';
+import { CategoriesModule } from './modules/categories/categories.module';
+import { TagsModule } from './modules/tags/tags.module';
+import { TransactionsModule } from './modules/transactions/transactions.module';
 
 @Module({
-  imports: [PrismaModule, AuthModule],
+  imports: [
+    PrismaModule,
+    AuthModule,
+    AccountsModule,
+    CategoriesModule,
+    TagsModule,
+    TransactionsModule,
+  ],
   controllers: [HealthController],
   providers: [
     {

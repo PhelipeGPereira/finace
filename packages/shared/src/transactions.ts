@@ -54,6 +54,28 @@ export function balanceOf(
 }
 
 /**
+ * Consolida saldos de várias contas.
+ *
+ * Cartão de crédito tem saldo negativo por construção (dívida). Aqui a dívida
+ * aparece como passivo — nunca somada ao patrimônio como se fosse dinheiro.
+ */
+export function accountTotals(balances: readonly Cents[]): {
+  assetsCents: Cents;
+  liabilitiesCents: Cents;
+  netCents: Cents;
+} {
+  let assetsCents = 0;
+  let liabilitiesCents = 0;
+
+  for (const balance of balances) {
+    if (balance >= 0) assetsCents += balance;
+    else liabilitiesCents += -balance;
+  }
+
+  return { assetsCents, liabilitiesCents, netCents: assetsCents - liabilitiesCents };
+}
+
+/**
  * Status de exibição. Nunca gravado no banco: se fosse coluna, ficaria
  * obsoleto no instante seguinte sem um cron atualizando tudo.
  */

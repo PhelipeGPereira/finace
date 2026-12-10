@@ -30,6 +30,11 @@ export const nonNegativeCentsSchema = centsSchema.min(0, 'Valor não pode ser ne
 
 export const idSchema = z.string().uuid('Identificador inválido');
 
+/** Query strings só têm "true"/"false"; `z.coerce.boolean()` trataria "false" como true. */
+export const booleanQuerySchema = z.enum(['true', 'false']).transform((value) => value === 'true');
+
+export const idParamSchema = z.object({ id: idSchema });
+
 // ---------------------------------------------------------------------------
 // Autenticação
 // ---------------------------------------------------------------------------
@@ -108,8 +113,40 @@ export const createTagSchema = z.object({
   color: hexColorSchema.optional(),
 });
 
+/** Resolve nomes em tags: cria as que não existem, sem duplicar. */
+export const ensureTagsSchema = z.object({
+  names: z
+    .array(z.string().trim().min(1, 'Tag vazia').max(40, 'Tag muito longa'))
+    .min(1, 'Informe ao menos uma tag')
+    .max(20, 'Máximo de 20 tags por vez'),
+});
+
+export const listCategoriesQuerySchema = z.object({
+  kind: categoryKindSchema.optional(),
+  includeArchived: booleanQuerySchema.default('false'),
+});
+
+export const accountStatementQuerySchema = z.object({
+  cursor: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  from: civilDateSchema.optional(),
+  to: civilDateSchema.optional(),
+});
+
+export const listAccountsQuerySchema = z.object({
+  includeArchived: booleanQuerySchema.default('false'),
+});
+
 export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
 export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
+export type EnsureTagsInput = z.infer<typeof ensureTagsSchema>;
+export type ListCategoriesQuery = z.infer<typeof listCategoriesQuerySchema>;
+export type AccountStatementQuery = z.infer<typeof accountStatementQuerySchema>;
+export type ListAccountsQuery = z.infer<typeof listAccountsQuerySchema>;
+
+/** Apelidos usados pelos controllers dos módulos. */
+export type AccountListQuery = ListAccountsQuery;
+export type CategoryListQuery = ListCategoriesQuery;
 
 // ---------------------------------------------------------------------------
 // Lançamentos
@@ -132,6 +169,8 @@ const transactionBase = z.object({
   notes: z.string().trim().max(2000).nullish(),
   installments: z.number().int().min(1).max(60).optional(),
   tagIds: z.array(idSchema).max(20).optional(),
+  /** Alternativa a `tagIds`: o servidor cria as tags que faltarem. */
+  tagNames: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
 });
 
 /**
@@ -189,6 +228,15 @@ export const updateTransactionSchema = transactionBase
   .partial()
   .extend({ expectedUpdatedAt: z.string().datetime().optional() });
 
+/** Duplicar cria uma cópia pendente; a data pode ser trocada no gesto. */
+export const duplicateTransactionSchema = z.object({
+  date: civilDateSchema.optional(),
+});
+
+export const listTagsQuerySchema = z.object({
+  q: z.string().trim().max(60).optional(),
+});
+
 export const txStatusFilterSchema = z.enum(['PAID', 'PENDING', 'OVERDUE']);
 
 export const listTransactionsQuerySchema = z.object({
@@ -207,7 +255,9 @@ export const listTransactionsQuerySchema = z.object({
 
 export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
 export type UpdateTransactionInput = z.infer<typeof updateTransactionSchema>;
+export type DuplicateTransactionInput = z.infer<typeof duplicateTransactionSchema>;
 export type ListTransactionsQuery = z.infer<typeof listTransactionsQuerySchema>;
+export type ListTagsQuery = z.infer<typeof listTagsQuerySchema>;
 
 // ---------------------------------------------------------------------------
 // Cartões e faturas

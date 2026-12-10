@@ -8,4 +8,5 @@ coverage/
 .DS_Store
 Thumbs.db
 backend/src/generated/
+*.tsbuildinfo
 .playwright/

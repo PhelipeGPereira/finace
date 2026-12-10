@@ -1,32 +1,5 @@
-import {
-  ArrowLeftRight,
-  BarChart3,
-  CreditCard,
-  PiggyBank,
-  Table2,
-  Target,
-  Wallet,
-} from 'lucide-react';
+import { BarChart3, CreditCard, PiggyBank, Table2, Target } from 'lucide-react';
 import { PlaceholderPage } from '@/components/layout/placeholder-page';
-
-export function TransactionsPage() {
-  return (
-    <PlaceholderPage
-      title="Lançamentos"
-      description="Receitas, despesas e transferências com status, categoria e conta."
-      icon={ArrowLeftRight}
-      phase="F1"
-      planned={[
-        'Lista paginada com filtros por período, conta, categoria e status',
-        'Criação e edição em drawer, com validação compartilhada',
-        'Categorias em árvore de dois níveis, com arquivamento',
-        'Transferências entre contas sem contar como despesa',
-        'Estado derivado: pago, pendente e atrasado',
-        'Ações em lote e desfazer com segurança',
-      ]}
-    />
-  );
-}
 
 export function SpreadsheetPage() {
   return (
@@ -42,24 +15,6 @@ export function SpreadsheetPage() {
         'Ordenação, filtros e colunas configuráveis',
         'Undo/redo e salvamento com concorrência otimista',
         'Exportação fiel ao que está na tela',
-      ]}
-    />
-  );
-}
-
-export function AccountsPage() {
-  return (
-    <PlaceholderPage
-      title="Contas"
-      description="Saldos confiáveis por conta, cartão e instituição."
-      icon={Wallet}
-      phase="F1"
-      planned={[
-        'Contas correntes, poupança, dinheiro e investimentos',
-        'Saldo inicial e saldo derivado dos lançamentos',
-        'Cartão de crédito como passivo, nunca como despesa',
-        'Arquivar conta sem perder histórico',
-        'Ajuste de saldo auditável',
       ]}
     />
   );

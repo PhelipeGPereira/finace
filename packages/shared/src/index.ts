@@ -3,6 +3,7 @@ export * from './money';
 export * from './dates';
 export * from './transactions';
 export * from './schemas';
+export * from './contracts';
 
 /** Contrato de sessão devolvido por `GET /auth/me`. */
 export interface AuthUser {

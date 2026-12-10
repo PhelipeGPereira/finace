@@ -1,0 +1,542 @@
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  Download,
+  Filter,
+  Inbox,
+  Plus,
+  RefreshCw,
+  Search,
+  StickyNote,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  endOfMonth,
+  formatCivilDate,
+  PAYMENT_METHOD_LABELS,
+  startOfMonth,
+  todayCivil,
+  toISO,
+  TX_TYPE_LABELS,
+  type AccountDto,
+  type CategoryDto,
+  type CivilDate,
+  type TransactionDto,
+  type TxStatusDerived,
+  type TxType,
+} from '@finace/shared';
+import { PageHeader } from '@/components/layout/page-header';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Input } from '@/components/ui/input';
+import { MoneyText, type MoneyTone } from '@/components/ui/money-text';
+import { MonthPicker } from '@/components/ui/month-picker';
+import { Select } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { StatusDot } from '@/components/ui/status-dot';
+import {
+  accountsQueryOptions,
+  categoriesQueryOptions,
+  tagsQueryOptions,
+  transactionsQueryOptions,
+  type TransactionFilters,
+} from '@/features/finance/queries';
+import { flattenCategories } from '@/features/categories/category-utils';
+import { txTypeTone } from '@/features/finance/transaction-utils';
+import { cn } from '@/lib/cn';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { TransactionDrawer } from './transaction-drawer';
+
+const TYPE_ICON: Record<TxType, typeof ArrowDownLeft> = {
+  INCOME: ArrowDownLeft,
+  EXPENSE: ArrowUpRight,
+  TRANSFER: ArrowLeftRight,
+};
+
+function displayAmount(tx: TransactionDto): { value: number; tone: MoneyTone } {
+  if (tx.type === 'INCOME') return { value: tx.amountCents, tone: 'income' };
+  if (tx.type === 'EXPENSE') return { value: -tx.amountCents, tone: 'expense' };
+  return { value: tx.amountCents, tone: 'muted' };
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+}
+
+function Kbd({ children }: { children: ReactNode }) {
+  return (
+    <kbd className="rounded border bg-surface-2 px-1 py-0.5 font-mono text-[10px] leading-none text-fg-muted">
+      {children}
+    </kbd>
+  );
+}
+
+function TotalsBar({
+  income,
+  expense,
+  net,
+  count,
+}: {
+  income: number;
+  expense: number;
+  net: number;
+  count: number;
+}) {
+  return (
+    <div className="grid gap-3 rounded-lg border bg-surface p-4 sm:grid-cols-4">
+      <div>
+        <p className="text-xs uppercase tracking-wide text-fg-muted">Lançamentos</p>
+        <p className="mt-1 text-lg font-semibold tabular text-fg">{count}</p>
+      </div>
+      <div>
+        <p className="text-xs uppercase tracking-wide text-fg-muted">Receitas</p>
+        <MoneyText value={income} tone="income" size="lg" className="mt-1 block" />
+      </div>
+      <div>
+        <p className="text-xs uppercase tracking-wide text-fg-muted">Despesas</p>
+        <MoneyText value={-expense} tone="expense" size="lg" className="mt-1 block" />
+      </div>
+      <div>
+        <p className="text-xs uppercase tracking-wide text-fg-muted">Resultado</p>
+        <MoneyText
+          value={net}
+          tone={net < 0 ? 'expense' : net > 0 ? 'income' : 'neutral'}
+          size="lg"
+          className="mt-1 block"
+        />
+      </div>
+    </div>
+  );
+}
+
+function TransactionRow({ tx, onEdit }: { tx: TransactionDto; onEdit: () => void }) {
+  const amount = displayAmount(tx);
+  const Icon = TYPE_ICON[tx.type];
+  const isTransfer = tx.type === 'TRANSFER';
+
+  return (
+    <tr
+      tabIndex={0}
+      onClick={onEdit}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onEdit();
+        }
+      }}
+      className="cursor-pointer border-b transition-colors last:border-b-0 hover:bg-surface-2/60 focus-visible:bg-surface-2/60 focus-visible:outline-none"
+    >
+      <td className="whitespace-nowrap px-4 py-2.5 text-[13px] tabular text-fg-muted">
+        {formatCivilDate(tx.date)}
+      </td>
+
+      <td className="px-4 py-2.5">
+        <div className="flex items-center gap-2">
+          <span
+            className={cn(
+              'grid size-6 shrink-0 place-items-center rounded-full bg-surface-2',
+              txTypeTone(tx) === 'income' && 'text-income',
+              txTypeTone(tx) === 'expense' && 'text-expense',
+            )}
+            aria-hidden
+          >
+            <Icon className="size-3.5" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-medium text-fg">{tx.description}</p>
+            <div className="flex items-center gap-1.5">
+              {isTransfer && tx.destinationAccount ? (
+                <p className="truncate text-xs text-fg-muted">
+                  {tx.account.name} → {tx.destinationAccount.name}
+                </p>
+              ) : (
+                <p className="truncate text-xs text-fg-muted">
+                  {PAYMENT_METHOD_LABELS[tx.paymentMethod]}
+                </p>
+              )}
+              {tx.notes && <StickyNote className="size-3 shrink-0 text-fg-muted" aria-hidden />}
+              {tx.tags.map((tag) => (
+                <Badge key={tag.id} variant="outline" className="px-1.5 py-0 text-[11px]">
+                  {tag.name}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        </div>
+      </td>
+
+      <td className="hidden px-4 py-2.5 sm:table-cell">
+        {tx.category ? (
+          <span className="inline-flex items-center gap-1.5 text-[13px] text-fg-muted">
+            <span
+              className="size-1.5 rounded-full bg-fg-muted/50"
+              style={tx.category.color ? { backgroundColor: tx.category.color } : undefined}
+              aria-hidden
+            />
+            {tx.category.name}
+          </span>
+        ) : isTransfer ? (
+          <span className="text-[13px] text-fg-muted">Transferência</span>
+        ) : (
+          <span className="text-[13px] text-fg-muted/70">Sem categoria</span>
+        )}
+      </td>
+
+      <td className="hidden px-4 py-2.5 md:table-cell">
+        <span className="text-[13px] text-fg-muted">{tx.account.name}</span>
+      </td>
+
+      <td className="hidden px-4 py-2.5 lg:table-cell">
+        <StatusDot status={tx.status} />
+      </td>
+
+      <td className="whitespace-nowrap px-4 py-2.5 text-right">
+        <MoneyText
+          value={amount.value}
+          tone={amount.tone}
+          sign={tx.type === 'TRANSFER' ? 'auto' : 'always'}
+          className="text-[13px] font-medium"
+        />
+      </td>
+    </tr>
+  );
+}
+
+export function TransactionsPage() {
+  const [month, setMonth] = useState<CivilDate | null>(() => startOfMonth(todayCivil()));
+  const [type, setType] = useState<TxType | ''>('');
+  const [status, setStatus] = useState<TxStatusDerived | ''>('');
+  const [accountId, setAccountId] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [search, setSearch] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editing, setEditing] = useState<TransactionDto | null>(null);
+
+  const debouncedSearch = useDebouncedValue(search, 300);
+
+  const filters = useMemo<TransactionFilters>(() => {
+    const next: TransactionFilters = {};
+    if (month) {
+      next.from = toISO(startOfMonth(month));
+      next.to = toISO(endOfMonth(month));
+    }
+    if (type) next.type = type;
+    if (status) next.status = status;
+    if (accountId) next.accountId = accountId;
+    if (categoryId) next.categoryId = categoryId;
+    const query = debouncedSearch.trim();
+    if (query) next.q = query;
+    return next;
+  }, [month, type, status, accountId, categoryId, debouncedSearch]);
+
+  const transactions = useInfiniteQuery(transactionsQueryOptions(filters));
+  const accounts = useQuery(accountsQueryOptions(true));
+  const categories = useQuery(categoriesQueryOptions({ includeArchived: true }));
+  const tags = useQuery(tagsQueryOptions());
+
+  const items = transactions.data?.pages.flatMap((page) => page.items) ?? [];
+  const totals = transactions.data?.pages[0]?.totals;
+  const accountItems: AccountDto[] = accounts.data?.items ?? [];
+  const categoryRoots: CategoryDto[] = categories.data?.items ?? [];
+  const flatCategories = flattenCategories(categoryRoots);
+  const tagSuggestions = (tags.data ?? []).map((tag) => tag.name);
+  const activeAccounts = accountItems.filter((account) => !account.archived);
+
+  const hasFilters = Boolean(type || status || accountId || categoryId || search.trim());
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key.toLowerCase() !== 'n' || isTypingTarget(event.target)) return;
+      if (drawerOpen) return;
+      event.preventDefault();
+      setEditing(null);
+      setDrawerOpen(true);
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen]);
+
+  function openCreate(): void {
+    setEditing(null);
+    setDrawerOpen(true);
+  }
+
+  function openEdit(tx: TransactionDto): void {
+    setEditing(tx);
+    setDrawerOpen(true);
+  }
+
+  function clearFilters(): void {
+    setType('');
+    setStatus('');
+    setAccountId('');
+    setCategoryId('');
+    setSearch('');
+    setMonth(startOfMonth(todayCivil()));
+  }
+
+  const empty = !transactions.isPending && !transactions.isError && items.length === 0;
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Lançamentos"
+        description="Receitas, despesas e transferências. O saldo de cada conta é a soma de tudo o que passou por ela."
+        actions={
+          <Button onClick={openCreate} disabled={accounts.isPending || activeAccounts.length === 0}>
+            <Plus aria-hidden />
+            Novo lançamento
+            <Kbd>N</Kbd>
+          </Button>
+        }
+      />
+
+      {!accounts.isPending && activeAccounts.length === 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-pending/40 bg-pending/5 px-4 py-3">
+          <p className="text-[13px] text-fg">
+            Você precisa de pelo menos uma conta ativa para lançar.
+          </p>
+          <Link to="/contas">
+            <Button variant="secondary" size="sm">
+              <Wallet aria-hidden />
+              Ir para contas
+            </Button>
+          </Link>
+        </div>
+      )}
+
+      <Card className="p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <MonthPicker value={month} onChange={setMonth} />
+
+          <div className="relative min-w-[180px] flex-1">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-fg-muted"
+              aria-hidden
+            />
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Buscar por descrição…"
+              className="pl-8"
+              aria-label="Buscar lançamentos"
+            />
+          </div>
+
+          <Button
+            variant={filtersOpen ? 'secondary' : 'ghost'}
+            size="sm"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            <Filter aria-hidden />
+            Filtros
+            {hasFilters && <span className="size-1.5 rounded-full bg-accent" aria-hidden />}
+          </Button>
+
+          {hasFilters && (
+            <Button variant="ghost" size="sm" onClick={clearFilters}>
+              <X aria-hidden />
+              Limpar
+            </Button>
+          )}
+        </div>
+
+        {filtersOpen && (
+          <div className="mt-3 grid gap-2 border-t pt-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-1">
+              <label className="text-xs text-fg-muted" htmlFor="filter-type">
+                Tipo
+              </label>
+              <Select
+                id="filter-type"
+                value={type}
+                onChange={(event) => setType(event.target.value as TxType | '')}
+              >
+                <option value="">Todos</option>
+                {(Object.keys(TX_TYPE_LABELS) as TxType[]).map((value) => (
+                  <option key={value} value={value}>
+                    {TX_TYPE_LABELS[value]}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs text-fg-muted" htmlFor="filter-status">
+                Situação
+              </label>
+              <Select
+                id="filter-status"
+                value={status}
+                onChange={(event) => setStatus(event.target.value as TxStatusDerived | '')}
+              >
+                <option value="">Todas</option>
+                <option value="PAID">Pago</option>
+                <option value="PENDING">Pendente</option>
+                <option value="OVERDUE">Atrasado</option>
+              </Select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs text-fg-muted" htmlFor="filter-account">
+                Conta
+              </label>
+              <Select
+                id="filter-account"
+                value={accountId}
+                onChange={(event) => setAccountId(event.target.value)}
+              >
+                <option value="">Todas</option>
+                {accountItems.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs text-fg-muted" htmlFor="filter-category">
+                Categoria
+              </label>
+              <Select
+                id="filter-category"
+                value={categoryId}
+                onChange={(event) => setCategoryId(event.target.value)}
+              >
+                <option value="">Todas</option>
+                {flatCategories.map(({ category, depth }) => (
+                  <option key={category.id} value={category.id}>
+                    {depth > 0 ? `\u00A0\u00A0${category.name}` : category.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+        )}
+      </Card>
+
+      {totals && (
+        <TotalsBar
+          income={totals.incomeCents}
+          expense={totals.expenseCents}
+          net={totals.netCents}
+          count={totals.count}
+        />
+      )}
+
+      <Card className="overflow-hidden">
+        {transactions.isPending ? (
+          <div className="space-y-2 p-4">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <Skeleton key={index} className="h-11" />
+            ))}
+          </div>
+        ) : transactions.isError ? (
+          <EmptyState
+            icon={RefreshCw}
+            title="Não foi possível carregar os lançamentos"
+            description="Verifique a conexão com a API e tente novamente."
+            action={
+              <Button variant="secondary" size="sm" onClick={() => void transactions.refetch()}>
+                <RefreshCw aria-hidden />
+                Tentar novamente
+              </Button>
+            }
+          />
+        ) : empty ? (
+          <EmptyState
+            icon={hasFilters ? Inbox : Plus}
+            title={hasFilters ? 'Nenhum lançamento no filtro' : 'Comece pelo primeiro lançamento'}
+            description={
+              hasFilters
+                ? 'Ajuste o período ou limpe os filtros para ver mais.'
+                : 'Uma compra, um salário, uma transferência. Tudo entra por aqui e recalcula os saldos.'
+            }
+            action={
+              hasFilters ? (
+                <Button variant="secondary" size="sm" onClick={clearFilters}>
+                  Limpar filtros
+                </Button>
+              ) : (
+                <Button size="sm" onClick={openCreate} disabled={activeAccounts.length === 0}>
+                  <Plus aria-hidden />
+                  Novo lançamento
+                </Button>
+              )
+            }
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left">
+              <caption className="sr-only">Lista de lançamentos financeiros</caption>
+              <thead>
+                <tr className="border-b bg-surface-2/40 text-xs uppercase tracking-wide text-fg-muted">
+                  <th scope="col" className="px-4 py-2 font-medium">
+                    Data
+                  </th>
+                  <th scope="col" className="px-4 py-2 font-medium">
+                    Descrição
+                  </th>
+                  <th scope="col" className="hidden px-4 py-2 font-medium sm:table-cell">
+                    Categoria
+                  </th>
+                  <th scope="col" className="hidden px-4 py-2 font-medium md:table-cell">
+                    Conta
+                  </th>
+                  <th scope="col" className="hidden px-4 py-2 font-medium lg:table-cell">
+                    Situação
+                  </th>
+                  <th scope="col" className="px-4 py-2 text-right font-medium">
+                    Valor
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((tx) => (
+                  <TransactionRow key={tx.id} tx={tx} onEdit={() => openEdit(tx)} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {transactions.hasNextPage && (
+          <div className="flex justify-center border-t p-3">
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={transactions.isFetchingNextPage}
+              onClick={() => void transactions.fetchNextPage()}
+            >
+              <Download aria-hidden />
+              Carregar mais
+            </Button>
+          </div>
+        )}
+      </Card>
+
+      <TransactionDrawer
+        open={drawerOpen}
+        onOpenChange={setDrawerOpen}
+        transaction={editing}
+        accounts={accountItems}
+        categories={categoryRoots}
+        tagSuggestions={tagSuggestions}
+      />
+    </div>
+  );
+}

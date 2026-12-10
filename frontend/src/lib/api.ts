@@ -1,4 +1,29 @@
-import type { ApiProblem, AuthResponse, LoginInput, RegisterInput } from '@finace/shared';
+import type {
+  AccountDto,
+  AccountListResponse,
+  AccountStatementQuery,
+  ApiProblem,
+  AuthResponse,
+  CategoryDto,
+  CategoryListResponse,
+  CreateAccountInput,
+  CreateCategoryInput,
+  CreateTransactionInput,
+  DuplicateTransactionInput,
+  EnsureTagsInput,
+  ListCategoriesQuery,
+  ListTagsQuery,
+  ListTransactionsQuery,
+  LoginInput,
+  RegisterInput,
+  StatementResponse,
+  TagDto,
+  TransactionDto,
+  TransactionListResponse,
+  UpdateAccountInput,
+  UpdateCategoryInput,
+  UpdateTransactionInput,
+} from '@finace/shared';
 
 const API_BASE = '/api/v1';
 const CSRF_COOKIE = 'finace_csrf';
@@ -95,6 +120,31 @@ function jsonBody(value: unknown): string {
   return JSON.stringify(value);
 }
 
+type QueryValue = string | number | boolean | readonly string[] | undefined | null;
+
+/**
+ * Serializa filtros para query string.
+ *
+ * Arrays viram parâmetros repetidos (`accountId=a&accountId=b`), que é o que o
+ * Zod do servidor espera. Valores `undefined`/`null` e strings vazias somem.
+ */
+function queryString(params: Record<string, QueryValue>): string {
+  const search = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null) continue;
+    if (typeof value === 'string' && value === '') continue;
+    if (Array.isArray(value)) {
+      for (const item of value) search.append(key, item);
+    } else {
+      search.append(key, String(value));
+    }
+  }
+
+  const text = search.toString();
+  return text ? `?${text}` : '';
+}
+
 export const api = {
   auth: {
     register: (input: RegisterInput) =>
@@ -107,6 +157,86 @@ export const api = {
   system: {
     health: () => request<{ status: string; uptime: number }>('/health'),
     ready: () => request<{ status: string; database: boolean }>('/ready'),
+  },
+  accounts: {
+    list: (query: { includeArchived?: boolean } = {}) =>
+      request<AccountListResponse>(
+        `/accounts${queryString({ includeArchived: query.includeArchived })}`,
+      ),
+    get: (id: string) => request<AccountDto>(`/accounts/${id}`),
+    create: (input: CreateAccountInput) =>
+      request<AccountDto>('/accounts', { method: 'POST', body: jsonBody(input) }),
+    update: (id: string, input: UpdateAccountInput) =>
+      request<AccountDto>(`/accounts/${id}`, { method: 'PATCH', body: jsonBody(input) }),
+    archive: (id: string) => request<AccountDto>(`/accounts/${id}/archive`, { method: 'POST' }),
+    unarchive: (id: string) =>
+      request<AccountDto>(`/accounts/${id}`, {
+        method: 'PATCH',
+        body: jsonBody({ archived: false }),
+      }),
+    statement: (id: string, query: Partial<AccountStatementQuery> = {}) =>
+      request<StatementResponse>(
+        `/accounts/${id}/statement${queryString({
+          cursor: query.cursor,
+          limit: query.limit,
+          from: query.from,
+          to: query.to,
+        })}`,
+      ),
+  },
+  categories: {
+    list: (query: Partial<ListCategoriesQuery> = {}) =>
+      request<CategoryListResponse>(
+        `/categories${queryString({
+          kind: query.kind,
+          includeArchived: query.includeArchived,
+        })}`,
+      ),
+    create: (input: CreateCategoryInput) =>
+      request<CategoryDto>('/categories', { method: 'POST', body: jsonBody(input) }),
+    update: (id: string, input: UpdateCategoryInput) =>
+      request<CategoryDto>(`/categories/${id}`, { method: 'PATCH', body: jsonBody(input) }),
+  },
+  tags: {
+    list: (query: Partial<ListTagsQuery> = {}) =>
+      request<TagDto[]>(`/tags${queryString({ q: query.q })}`),
+    resolve: (input: EnsureTagsInput) =>
+      request<TagDto[]>('/tags/resolve', { method: 'POST', body: jsonBody(input) }),
+  },
+  transactions: {
+    list: (query: Partial<ListTransactionsQuery> = {}) =>
+      request<TransactionListResponse>(
+        `/transactions${queryString({
+          cursor: query.cursor,
+          limit: query.limit,
+          from: query.from,
+          to: query.to,
+          accountId: query.accountId,
+          categoryId: query.categoryId,
+          type: query.type,
+          status: query.status,
+          q: query.q,
+          sort: query.sort,
+          direction: query.direction,
+        })}`,
+      ),
+    get: (id: string) => request<TransactionDto>(`/transactions/${id}`),
+    create: (input: CreateTransactionInput, idempotencyKey?: string) =>
+      request<TransactionDto>('/transactions', {
+        method: 'POST',
+        body: jsonBody(input),
+        headers: idempotencyKey ? { 'idempotency-key': idempotencyKey } : undefined,
+      }),
+    update: (id: string, input: UpdateTransactionInput) =>
+      request<TransactionDto>(`/transactions/${id}`, { method: 'PATCH', body: jsonBody(input) }),
+    remove: (id: string) => request<{ id: string }>(`/transactions/${id}`, { method: 'DELETE' }),
+    restore: (id: string) =>
+      request<TransactionDto>(`/transactions/${id}/restore`, { method: 'POST' }),
+    duplicate: (id: string, input: DuplicateTransactionInput = {}) =>
+      request<TransactionDto>(`/transactions/${id}/duplicate`, {
+        method: 'POST',
+        body: jsonBody(input),
+      }),
   },
 };
 

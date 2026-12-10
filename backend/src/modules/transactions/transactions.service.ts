@@ -1,0 +1,628 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import {
+  parseCivil,
+  toISO,
+  todayCivil,
+  validateTransferShape,
+  type CreateTransactionInput,
+  type DuplicateTransactionInput,
+  type ListTransactionsQuery,
+  type TransactionDto,
+  type TransactionListResponse,
+  type TransactionTotalsDto,
+  type TxType,
+  type UpdateTransactionInput,
+} from '@finace/shared';
+import { PrismaService } from '../../core/prisma/prisma.module';
+import type { AuthContext } from '../../core/auth/auth.types';
+import { decodeCursor, encodeCursor } from '../../core/http/cursor';
+import { TagsService } from '../tags/tags.service';
+import { toTransactionDto, transactionInclude } from './transaction.mapper';
+
+interface TagInput {
+  tagIds?: string[];
+  tagNames?: string[];
+}
+
+/**
+ * Lançamentos: receitas, despesas e transferências.
+ *
+ * Três invariantes guiam tudo aqui:
+ *  - `amountCents` é sempre positivo; o sinal é derivado do tipo na leitura.
+ *  - Transferência é **uma** linha com conta de destino, nunca duas despesas.
+ *  - Excluir é soft delete; o saldo só muda porque a linha sai das agregações.
+ */
+@Injectable()
+export class TransactionsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tags: TagsService,
+  ) {}
+
+  async list(auth: AuthContext, query: ListTransactionsQuery): Promise<TransactionListResponse> {
+    const today = todayCivil(auth.workspaceTimezone);
+    const base = await this.buildWhere(auth, query, today);
+
+    const [rows, count, totalsRows] = await Promise.all([
+      this.prisma.transaction.findMany({
+        where: { AND: [...base, this.keysetCondition(query)] },
+        include: transactionInclude,
+        orderBy: this.orderBy(query),
+        take: query.limit + 1,
+      }),
+      this.prisma.transaction.count({ where: { AND: base } }),
+      this.prisma.transaction.groupBy({
+        by: ['type'],
+        where: { AND: [...base, { type: { in: ['INCOME', 'EXPENSE'] } }] },
+        _sum: { amountCents: true },
+      }),
+    ]);
+
+    const hasMore = rows.length > query.limit;
+    const items = hasMore ? rows.slice(0, query.limit) : rows;
+    const last = items.at(-1);
+
+    return {
+      items: items.map((tx) => toTransactionDto(tx, today)),
+      nextCursor: hasMore && last ? encodeCursor(this.cursorOf(query.sort, last)) : null,
+      totals: this.totalsFrom(totalsRows, count),
+    };
+  }
+
+  async get(auth: AuthContext, id: string): Promise<TransactionDto> {
+    const tx = await this.prisma.transaction.findFirst({
+      where: { id, workspaceId: auth.workspaceId, deletedAt: null },
+      include: transactionInclude,
+    });
+    if (!tx) throw transactionNotFound();
+    return toTransactionDto(tx, todayCivil(auth.workspaceTimezone));
+  }
+
+  async create(
+    auth: AuthContext,
+    input: CreateTransactionInput,
+    idempotencyKey?: string,
+  ): Promise<TransactionDto> {
+    if (input.installments && input.installments > 1) {
+      throw new UnprocessableEntityException({
+        code: 'INSTALLMENTS_NOT_SUPPORTED',
+        title: 'Parcelamento ainda não disponível',
+        detail:
+          'Parcelamento entra junto com cartões e faturas. Registre a compra à vista por ora.',
+      });
+    }
+
+    if (idempotencyKey) {
+      const existing = await this.findByIdempotencyKey(auth.workspaceId, idempotencyKey);
+      if (existing) return this.toDto(auth, existing.id);
+    }
+
+    await this.assertTransferShape(input);
+    await this.assertAccounts(auth, input.accountId, input.destinationAccountId, true);
+    await this.assertCategoryKind(auth, input.type, input.categoryId);
+    const tagIds = await this.resolveTags(auth, input);
+
+    try {
+      const created = await this.prisma.$transaction(async (tx) => {
+        const row = await tx.transaction.create({
+          data: {
+            workspaceId: auth.workspaceId,
+            type: input.type,
+            description: input.description,
+            amountCents: BigInt(input.amountCents),
+            date: parseCivil(input.date),
+            dueDate: input.dueDate ? parseCivil(input.dueDate) : null,
+            paidAt: input.paidAt ? new Date(input.paidAt) : null,
+            accountId: input.accountId,
+            destinationAccountId: input.destinationAccountId ?? null,
+            categoryId: input.categoryId ?? null,
+            paymentMethod: input.paymentMethod,
+            notes: input.notes ?? null,
+            createdById: auth.userId,
+            idempotencyKey: idempotencyKey ?? null,
+          },
+        });
+
+        if (tagIds?.length) {
+          await tx.transactionTag.createMany({
+            data: tagIds.map((tagId) => ({ transactionId: row.id, tagId })),
+          });
+        }
+
+        return tx.transaction.findUniqueOrThrow({
+          where: { id: row.id },
+          include: transactionInclude,
+        });
+      });
+
+      return toTransactionDto(created, todayCivil(auth.workspaceTimezone));
+    } catch (error) {
+      // Corrida de idempotência: outra requisição ganhou o unique. Devolve a dela.
+      if (idempotencyKey && isUniqueViolation(error)) {
+        const existing = await this.findByIdempotencyKey(auth.workspaceId, idempotencyKey);
+        if (existing) return this.toDto(auth, existing.id);
+      }
+      throw error;
+    }
+  }
+
+  async update(
+    auth: AuthContext,
+    id: string,
+    input: UpdateTransactionInput,
+  ): Promise<TransactionDto> {
+    const existing = await this.findLive(auth.workspaceId, id);
+
+    if (input.expectedUpdatedAt && input.expectedUpdatedAt !== existing.updatedAt.toISOString()) {
+      throw new ConflictException({
+        code: 'STALE_WRITE',
+        title: 'Lançamento alterado em outro lugar',
+        detail:
+          'Recarregue o lançamento antes de salvar para não sobrescrever a alteração mais recente.',
+      });
+    }
+
+    if (input.installments && input.installments > 1) {
+      throw new UnprocessableEntityException({
+        code: 'INSTALLMENTS_NOT_SUPPORTED',
+        title: 'Parcelamento ainda não disponível',
+        detail: 'Parcelamento entra junto com cartões e faturas.',
+      });
+    }
+
+    const next = {
+      type: input.type ?? existing.type,
+      accountId: input.accountId ?? existing.accountId,
+      destinationAccountId:
+        input.destinationAccountId !== undefined
+          ? input.destinationAccountId
+          : existing.destinationAccountId,
+      categoryId: input.categoryId !== undefined ? input.categoryId : existing.categoryId,
+    };
+
+    await this.assertTransferShape(next);
+    await this.assertAccounts(auth, next.accountId, next.destinationAccountId, false);
+    await this.assertCategoryKind(auth, next.type, next.categoryId);
+
+    const tagIds =
+      input.tagIds !== undefined || input.tagNames !== undefined
+        ? await this.resolveTags(auth, input)
+        : undefined;
+
+    const data: Prisma.TransactionUncheckedUpdateInput = {};
+
+    if (input.type !== undefined) data.type = input.type;
+    if (input.description !== undefined) data.description = input.description;
+    if (input.amountCents !== undefined) data.amountCents = BigInt(input.amountCents);
+    if (input.date !== undefined) data.date = parseCivil(input.date);
+    if (input.dueDate !== undefined)
+      data.dueDate = input.dueDate ? parseCivil(input.dueDate) : null;
+    if (input.paidAt !== undefined) data.paidAt = input.paidAt ? new Date(input.paidAt) : null;
+    if (input.accountId !== undefined) data.accountId = input.accountId;
+    if (input.destinationAccountId !== undefined) {
+      data.destinationAccountId = input.destinationAccountId ?? null;
+    }
+    if (input.categoryId !== undefined) data.categoryId = input.categoryId ?? null;
+    if (input.paymentMethod !== undefined) data.paymentMethod = input.paymentMethod;
+    if (input.notes !== undefined) data.notes = input.notes ?? null;
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.transaction.update({ where: { id: existing.id }, data });
+
+      if (tagIds !== undefined) {
+        await tx.transactionTag.deleteMany({ where: { transactionId: existing.id } });
+        if (tagIds.length) {
+          await tx.transactionTag.createMany({
+            data: tagIds.map((tagId) => ({ transactionId: existing.id, tagId })),
+          });
+        }
+      }
+
+      return tx.transaction.findUniqueOrThrow({
+        where: { id: existing.id },
+        include: transactionInclude,
+      });
+    });
+
+    return toTransactionDto(updated, todayCivil(auth.workspaceTimezone));
+  }
+
+  async remove(auth: AuthContext, id: string): Promise<{ id: string }> {
+    const existing = await this.findLive(auth.workspaceId, id);
+    await this.prisma.transaction.update({
+      where: { id: existing.id },
+      data: { deletedAt: new Date() },
+    });
+    return { id: existing.id };
+  }
+
+  async restore(auth: AuthContext, id: string): Promise<TransactionDto> {
+    const existing = await this.prisma.transaction.findFirst({
+      where: { id, workspaceId: auth.workspaceId },
+      include: transactionInclude,
+    });
+    if (!existing) throw transactionNotFound();
+
+    const restored = await this.prisma.transaction.update({
+      where: { id: existing.id },
+      data: { deletedAt: null },
+      include: transactionInclude,
+    });
+
+    return toTransactionDto(restored, todayCivil(auth.workspaceTimezone));
+  }
+
+  async duplicate(
+    auth: AuthContext,
+    id: string,
+    input: DuplicateTransactionInput,
+  ): Promise<TransactionDto> {
+    const existing = await this.findLive(auth.workspaceId, id);
+    const today = todayCivil(auth.workspaceTimezone);
+    const date = input.date ? parseCivil(input.date) : today;
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.transaction.create({
+        data: {
+          workspaceId: auth.workspaceId,
+          type: existing.type,
+          description: existing.description,
+          amountCents: existing.amountCents,
+          date,
+          dueDate: null,
+          paidAt: null,
+          accountId: existing.accountId,
+          destinationAccountId: existing.destinationAccountId,
+          categoryId: existing.categoryId,
+          paymentMethod: existing.paymentMethod,
+          notes: existing.notes,
+          createdById: auth.userId,
+        },
+      });
+
+      const tags = await tx.transactionTag.findMany({
+        where: { transactionId: existing.id },
+        select: { tagId: true },
+      });
+      if (tags.length) {
+        await tx.transactionTag.createMany({
+          data: tags.map((tag) => ({ transactionId: row.id, tagId: tag.tagId })),
+        });
+      }
+
+      return tx.transaction.findUniqueOrThrow({
+        where: { id: row.id },
+        include: transactionInclude,
+      });
+    });
+
+    return toTransactionDto(created, today);
+  }
+
+  // -------------------------------------------------------------------------
+  // Internos
+  // -------------------------------------------------------------------------
+
+  private async buildWhere(
+    auth: AuthContext,
+    query: ListTransactionsQuery,
+    today: Date,
+  ): Promise<Prisma.TransactionWhereInput[]> {
+    const and: Prisma.TransactionWhereInput[] = [
+      { workspaceId: auth.workspaceId, deletedAt: null },
+    ];
+
+    if (query.from || query.to) {
+      and.push({
+        date: {
+          ...(query.from ? { gte: parseCivil(query.from) } : {}),
+          ...(query.to ? { lte: parseCivil(query.to) } : {}),
+        },
+      });
+    }
+
+    if (
+      query.from &&
+      query.to &&
+      parseCivil(query.from).getTime() > parseCivil(query.to).getTime()
+    ) {
+      throw new UnprocessableEntityException({
+        code: 'INVALID_RANGE',
+        title: 'Período inválido',
+        detail: 'A data inicial não pode ser posterior à data final.',
+      });
+    }
+
+    const accountIds = toArray(query.accountId);
+    if (accountIds.length) {
+      and.push({
+        OR: [{ accountId: { in: accountIds } }, { destinationAccountId: { in: accountIds } }],
+      });
+    }
+
+    const categoryIds = toArray(query.categoryId);
+    if (categoryIds.length) {
+      // Filtrar por um grupo inclui as subcategorias: é o que o usuário espera.
+      const children = await this.prisma.category.findMany({
+        where: { workspaceId: auth.workspaceId, parentId: { in: categoryIds } },
+        select: { id: true },
+      });
+      and.push({ categoryId: { in: [...categoryIds, ...children.map((child) => child.id)] } });
+    }
+
+    if (query.type) and.push({ type: query.type });
+
+    if (query.status) {
+      const status: Prisma.TransactionWhereInput =
+        query.status === 'PAID'
+          ? { paidAt: { not: null } }
+          : query.status === 'PENDING'
+            ? {
+                paidAt: null,
+                OR: [{ dueDate: { gte: today } }, { dueDate: null, date: { gte: today } }],
+              }
+            : {
+                paidAt: null,
+                OR: [{ dueDate: { lt: today } }, { dueDate: null, date: { lt: today } }],
+              };
+      and.push(status);
+    }
+
+    if (query.q) {
+      and.push({
+        OR: [
+          { description: { contains: query.q, mode: 'insensitive' } },
+          { notes: { contains: query.q, mode: 'insensitive' } },
+        ],
+      });
+    }
+
+    return and;
+  }
+
+  private orderBy(query: ListTransactionsQuery): Prisma.TransactionOrderByWithRelationInput[] {
+    const direction = query.direction;
+    switch (query.sort) {
+      case 'amount':
+        return [{ amountCents: direction }, { id: direction }];
+      case 'description':
+        return [{ description: direction }, { id: direction }];
+      case 'createdAt':
+        return [{ createdAt: direction }, { id: direction }];
+      case 'date':
+      default:
+        return [{ date: direction }, { id: direction }];
+    }
+  }
+
+  private keysetCondition(query: ListTransactionsQuery): Prisma.TransactionWhereInput {
+    const cursor = decodeCursor(query.cursor);
+    if (!cursor) return {};
+
+    const idCmp = query.direction === 'asc' ? { gt: cursor.id } : { lt: cursor.id };
+
+    switch (query.sort) {
+      case 'amount': {
+        const value = BigInt(Math.trunc(Number(cursor.v)));
+        return query.direction === 'asc'
+          ? { OR: [{ amountCents: { gt: value } }, { amountCents: value, id: idCmp }] }
+          : { OR: [{ amountCents: { lt: value } }, { amountCents: value, id: idCmp }] };
+      }
+      case 'description': {
+        const value = String(cursor.v);
+        return query.direction === 'asc'
+          ? { OR: [{ description: { gt: value } }, { description: value, id: idCmp }] }
+          : { OR: [{ description: { lt: value } }, { description: value, id: idCmp }] };
+      }
+      case 'createdAt': {
+        const value = new Date(String(cursor.v));
+        return query.direction === 'asc'
+          ? { OR: [{ createdAt: { gt: value } }, { createdAt: value, id: idCmp }] }
+          : { OR: [{ createdAt: { lt: value } }, { createdAt: value, id: idCmp }] };
+      }
+      case 'date':
+      default: {
+        const value = parseCivil(String(cursor.v));
+        return query.direction === 'asc'
+          ? { OR: [{ date: { gt: value } }, { date: value, id: idCmp }] }
+          : { OR: [{ date: { lt: value } }, { date: value, id: idCmp }] };
+      }
+    }
+  }
+
+  private cursorOf(
+    sort: ListTransactionsQuery['sort'],
+    row: {
+      id: string;
+      date: Date;
+      amountCents: bigint;
+      description: string;
+      createdAt: Date;
+    },
+  ) {
+    switch (sort) {
+      case 'amount':
+        return { v: Number(row.amountCents), id: row.id };
+      case 'description':
+        return { v: row.description, id: row.id };
+      case 'createdAt':
+        return { v: row.createdAt.toISOString(), id: row.id };
+      case 'date':
+      default:
+        return { v: toISO(row.date), id: row.id };
+    }
+  }
+
+  private totalsFrom(
+    rows: Array<{ type: string; _sum: { amountCents: bigint | null } }>,
+    count: number,
+  ): TransactionTotalsDto {
+    let incomeCents = 0;
+    let expenseCents = 0;
+
+    for (const row of rows) {
+      const total = Number(row._sum.amountCents ?? 0);
+      if (row.type === 'INCOME') incomeCents = total;
+      if (row.type === 'EXPENSE') expenseCents = total;
+    }
+
+    return { count, incomeCents, expenseCents, netCents: incomeCents - expenseCents };
+  }
+
+  private async assertTransferShape(input: {
+    type: TxType;
+    accountId: string;
+    destinationAccountId?: string | null;
+    categoryId?: string | null;
+  }): Promise<void> {
+    const errors = validateTransferShape(input);
+    if (errors.length) {
+      throw new UnprocessableEntityException({
+        code: 'VALIDATION_ERROR',
+        title: 'Dados inválidos',
+        errors: errors.map((message) => ({ path: '(raiz)', message })),
+      });
+    }
+  }
+
+  private async assertAccounts(
+    auth: AuthContext,
+    accountId: string,
+    destinationAccountId: string | null | undefined,
+    blockArchived: boolean,
+  ): Promise<void> {
+    const ids = [...new Set([accountId, destinationAccountId].filter((id): id is string => !!id))];
+    const accounts = await this.prisma.account.findMany({
+      where: { id: { in: ids }, workspaceId: auth.workspaceId },
+      select: { id: true, archivedAt: true },
+    });
+
+    if (accounts.length !== ids.length) {
+      throw new UnprocessableEntityException({
+        code: 'ACCOUNT_NOT_FOUND',
+        title: 'Conta não encontrada',
+        detail: 'A conta selecionada não existe ou pertence a outro espaço.',
+      });
+    }
+
+    if (blockArchived && accounts.some((account) => account.archivedAt)) {
+      throw new UnprocessableEntityException({
+        code: 'ACCOUNT_ARCHIVED',
+        title: 'Conta arquivada',
+        detail: 'Reative a conta antes de lançar nela.',
+      });
+    }
+  }
+
+  private async assertCategoryKind(
+    auth: AuthContext,
+    type: TxType,
+    categoryId: string | null | undefined,
+  ): Promise<void> {
+    if (!categoryId) return;
+
+    const category = await this.prisma.category.findFirst({
+      where: { id: categoryId, workspaceId: auth.workspaceId },
+      select: { kind: true, archivedAt: true },
+    });
+
+    if (!category) {
+      throw new UnprocessableEntityException({
+        code: 'CATEGORY_NOT_FOUND',
+        title: 'Categoria não encontrada',
+        detail: 'A categoria selecionada não existe ou pertence a outro espaço.',
+      });
+    }
+
+    if (category.archivedAt) {
+      throw new UnprocessableEntityException({
+        code: 'CATEGORY_ARCHIVED',
+        title: 'Categoria arquivada',
+        detail: 'Escolha uma categoria ativa.',
+      });
+    }
+
+    if (type !== 'INCOME' && type !== 'EXPENSE') return;
+    if (category.kind !== type) {
+      throw new UnprocessableEntityException({
+        code: 'CATEGORY_KIND_MISMATCH',
+        title: 'Tipo de categoria incompatível',
+        detail:
+          type === 'INCOME'
+            ? 'Receitas usam categorias de receita.'
+            : 'Despesas usam categorias de despesa.',
+      });
+    }
+  }
+
+  private async resolveTags(auth: AuthContext, input: TagInput): Promise<string[] | undefined> {
+    if (input.tagIds === undefined && input.tagNames === undefined) return undefined;
+
+    const ids = new Set(input.tagIds ?? []);
+    if (input.tagNames?.length) {
+      for (const tag of await this.tags.ensure(auth, input.tagNames)) ids.add(tag.id);
+    }
+
+    const list = [...ids];
+    if (list.length) {
+      const found = await this.prisma.tag.count({
+        where: { workspaceId: auth.workspaceId, id: { in: list } },
+      });
+      if (found !== list.length) {
+        throw new UnprocessableEntityException({
+          code: 'TAG_NOT_FOUND',
+          title: 'Tag não encontrada',
+          detail: 'Uma das tags selecionadas não existe ou pertence a outro espaço.',
+        });
+      }
+    }
+
+    return list;
+  }
+
+  private async findLive(workspaceId: string, id: string) {
+    const tx = await this.prisma.transaction.findFirst({
+      where: { id, workspaceId, deletedAt: null },
+    });
+    if (!tx) throw transactionNotFound();
+    return tx;
+  }
+
+  private findByIdempotencyKey(workspaceId: string, key: string) {
+    return this.prisma.transaction.findFirst({
+      where: { workspaceId, idempotencyKey: key },
+      select: { id: true, deletedAt: true },
+    });
+  }
+
+  private async toDto(auth: AuthContext, id: string): Promise<TransactionDto> {
+    const tx = await this.prisma.transaction.findUniqueOrThrow({
+      where: { id },
+      include: transactionInclude,
+    });
+    return toTransactionDto(tx, todayCivil(auth.workspaceTimezone));
+  }
+}
+
+function toArray<T>(value: T | T[] | undefined): T[] {
+  if (value === undefined) return [];
+  return Array.isArray(value) ? value : [value];
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+}
+
+function transactionNotFound(): NotFoundException {
+  return new NotFoundException({
+    code: 'TRANSACTION_NOT_FOUND',
+    title: 'Lançamento não encontrado',
+    detail: 'O lançamento pode ter sido excluído ou pertence a outro espaço.',
+  });
+}
