@@ -6,6 +6,7 @@ import { AuthGuard } from './core/auth/auth.guard';
 import { MembershipGuard } from './core/auth/membership.guard';
 import { HealthController } from './core/health/health.controller';
 import { AccountsModule } from './modules/accounts/accounts.module';
+import { CardsModule } from './modules/cards/cards.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { TagsModule } from './modules/tags/tags.module';
 import { TransactionsModule } from './modules/transactions/transactions.module';
@@ -15,6 +16,7 @@ import { TransactionsModule } from './modules/transactions/transactions.module';
     PrismaModule,
     AuthModule,
     AccountsModule,
+    CardsModule,
     CategoriesModule,
     TagsModule,
     TransactionsModule,

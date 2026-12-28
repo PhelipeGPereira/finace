@@ -1,4 +1,4 @@
-import { BarChart3, CreditCard, PiggyBank, Table2, Target } from 'lucide-react';
+import { BarChart3, PiggyBank, Table2, Target } from 'lucide-react';
 import { PlaceholderPage } from '@/components/layout/placeholder-page';
 
 export function SpreadsheetPage() {
@@ -15,24 +15,6 @@ export function SpreadsheetPage() {
         'Ordenação, filtros e colunas configuráveis',
         'Undo/redo e salvamento com concorrência otimista',
         'Exportação fiel ao que está na tela',
-      ]}
-    />
-  );
-}
-
-export function CardsPage() {
-  return (
-    <PlaceholderPage
-      title="Cartões"
-      description="Faturas que fecham e vencem na data certa, inclusive em fevereiro."
-      icon={CreditCard}
-      phase="F2"
-      planned={[
-        'Ciclo de fatura com dia de fechamento e vencimento',
-        'Compra no dia do fechamento entra na fatura correta',
-        'Pagamento de fatura como transferência, não despesa',
-        'Limite disponível e projeção da próxima fatura',
-        'Parcelas futuras visíveis por mês',
       ]}
     />
   );

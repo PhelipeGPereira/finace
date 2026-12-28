@@ -2,6 +2,8 @@ import type {
   AccountDto,
   AccountListResponse,
   AccountStatementQuery,
+  CardDto,
+  CreateCardInput,
   ApiProblem,
   AuthResponse,
   CategoryDto,
@@ -183,6 +185,11 @@ export const api = {
           to: query.to,
         })}`,
       ),
+  },
+  cards: {
+    list: () => request<CardDto[]>('/cards'),
+    create: (input: CreateCardInput) =>
+      request<CardDto>('/cards', { method: 'POST', body: jsonBody(input) }),
   },
   categories: {
     list: (query: Partial<ListCategoriesQuery> = {}) =>

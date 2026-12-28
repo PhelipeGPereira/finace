@@ -26,7 +26,7 @@ import { cn } from '@/lib/cn';
 const MODULES = [
   { to: '/lancamentos', label: 'Lançamentos', icon: ArrowLeftRight, phase: 'F1', ready: true },
   { to: '/contas', label: 'Contas', icon: Wallet, phase: 'F1', ready: true },
-  { to: '/cartoes', label: 'Cartões', icon: CreditCard, phase: 'F2', ready: false },
+  { to: '/cartoes', label: 'Cartões', icon: CreditCard, phase: 'F2', ready: true },
   { to: '/relatorios', label: 'Relatórios', icon: BarChart3, phase: 'F6', ready: false },
   { to: '/planilha', label: 'Planilha', icon: Table2, phase: 'F5', ready: false },
   { to: '/orcamentos', label: 'Orçamentos', icon: Target, phase: 'F6', ready: false },

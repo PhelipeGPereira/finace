@@ -276,6 +276,22 @@ export const createCreditCardSchema = z.object({
   color: hexColorSchema.optional(),
 });
 
+/** Cadastro pela tela: a API cria a conta-passivo e o cartão juntos. */
+export const createCardSchema = createCreditCardSchema
+  .omit({ accountId: true })
+  .extend({ name: z.string().trim().min(1, 'Informe o nome').max(60) });
+export type CreateCardInput = z.infer<typeof createCardSchema>;
+
+export interface CardDto {
+  id: string;
+  accountId: string;
+  name: string;
+  limitCents: number;
+  availableCents: number;
+  closingDay: number;
+  dueDay: number;
+}
+
 export const updateCreditCardSchema = createCreditCardSchema.omit({ accountId: true }).partial();
 
 export const payInvoiceSchema = z.object({

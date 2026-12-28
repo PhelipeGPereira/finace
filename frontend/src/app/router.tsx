@@ -22,12 +22,12 @@ import { cn } from '@/lib/cn';
 import { DashboardPage } from '@/pages/dashboard-page';
 import {
   BudgetsPage,
-  CardsPage,
   GoalsPage,
   ReportsPage,
   SpreadsheetPage,
 } from '@/pages/module-pages';
 import { AccountsPage } from '@/features/accounts/accounts-page';
+import { CardsPage } from '@/features/cards/cards-page';
 import { TransactionsPage } from '@/features/transactions/transactions-page';
 import { SettingsPage } from '@/pages/settings-page';
 import type { QueryClient } from '@tanstack/react-query';
