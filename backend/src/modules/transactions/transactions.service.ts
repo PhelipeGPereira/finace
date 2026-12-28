@@ -273,6 +273,27 @@ export class TransactionsService {
     return { id: existing.id };
   }
 
+  /** Exclui todas as parcelas da compra. Devolve os ids para o "Desfazer". */
+  async removePurchase(auth: AuthContext, id: string): Promise<{ ids: string[] }> {
+    const existing = await this.findLive(auth.workspaceId, id);
+    const rows = await this.prisma.transaction.findMany({
+      where: {
+        workspaceId: auth.workspaceId,
+        deletedAt: null,
+        ...(existing.installmentGroupId
+          ? { installmentGroupId: existing.installmentGroupId }
+          : { id: existing.id }),
+      },
+      select: { id: true },
+    });
+    const ids = rows.map((row) => row.id);
+    await this.prisma.transaction.updateMany({
+      where: { id: { in: ids } },
+      data: { deletedAt: new Date() },
+    });
+    return { ids };
+  }
+
   async restore(auth: AuthContext, id: string): Promise<TransactionDto> {
     const existing = await this.prisma.transaction.findFirst({
       where: { id, workspaceId: auth.workspaceId },

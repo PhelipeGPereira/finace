@@ -239,6 +239,8 @@ export const api = {
     update: (id: string, input: UpdateTransactionInput) =>
       request<TransactionDto>(`/transactions/${id}`, { method: 'PATCH', body: jsonBody(input) }),
     remove: (id: string) => request<{ id: string }>(`/transactions/${id}`, { method: 'DELETE' }),
+    removePurchase: (id: string) =>
+      request<{ ids: string[] }>(`/transactions/${id}/purchase`, { method: 'DELETE' }),
     restore: (id: string) =>
       request<TransactionDto>(`/transactions/${id}/restore`, { method: 'POST' }),
     duplicate: (id: string, input: DuplicateTransactionInput = {}) =>

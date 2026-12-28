@@ -65,6 +65,14 @@ export class TransactionsController {
   }
 
   @HttpCode(200)
+  @Delete(':id/purchase')
+  removePurchase(
+    @CurrentAuth() auth: AuthContext,
+    @ZParam(idParamSchema) params: { id: string },
+  ): Promise<{ ids: string[] }> {
+    return this.transactions.removePurchase(auth, params.id);
+  }
+
   @Post(':id/restore')
   restore(
     @CurrentAuth() auth: AuthContext,

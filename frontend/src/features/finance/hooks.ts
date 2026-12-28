@@ -107,6 +107,14 @@ export function useDeleteTransaction() {
   });
 }
 
+export function useDeletePurchase() {
+  const invalidate = useFinanceInvalidation();
+  return useMutation({
+    mutationFn: (id: string) => api.transactions.removePurchase(id),
+    onSuccess: () => void invalidate.money(),
+  });
+}
+
 export function useRestoreTransaction() {
   const invalidate = useFinanceInvalidation();
   return useMutation({

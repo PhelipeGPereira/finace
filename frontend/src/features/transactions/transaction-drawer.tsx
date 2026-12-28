@@ -30,6 +30,7 @@ import { categoriesForKind, findCategoryKind } from '@/features/categories/categ
 import { applyApiError } from '@/features/finance/errors';
 import {
   useCreateTransaction,
+  useDeletePurchase,
   useDeleteTransaction,
   useDuplicateTransaction,
   useRestoreTransaction,
@@ -122,6 +123,7 @@ export function TransactionDrawer({
   const create = useCreateTransaction();
   const update = useUpdateTransaction();
   const remove = useDeleteTransaction();
+  const removePurchase = useDeletePurchase();
   const restore = useRestoreTransaction();
   const duplicate = useDuplicateTransaction();
   const idempotencyKey = useRef<string | null>(null);
@@ -252,6 +254,22 @@ export function TransactionDrawer({
     }
   }
 
+  async function handleDeletePurchase(): Promise<void> {
+    if (!transaction) return;
+    try {
+      const { ids } = await removePurchase.mutateAsync(transaction.id);
+      onOpenChange(false);
+      toast(`Compra excluída (${ids.length} parcelas).`, {
+        action: {
+          label: 'Desfazer',
+          onClick: () => void Promise.all(ids.map((id) => restore.mutateAsync(id))),
+        },
+      });
+    } catch {
+      toast.error('Não foi possível excluir agora.');
+    }
+  }
+
   async function handleDuplicate(): Promise<void> {
     if (!transaction) return;
     try {
@@ -296,6 +314,18 @@ export function TransactionDrawer({
                   <Trash2 aria-hidden />
                   Excluir
                 </Button>
+                {(transaction?.installmentTotal ?? 0) > 1 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-danger hover:bg-danger/10 hover:text-danger"
+                    loading={removePurchase.isPending}
+                    onClick={() => void handleDeletePurchase()}
+                  >
+                    Excluir compra inteira
+                  </Button>
+                )}
               </>
             )}
           </div>
