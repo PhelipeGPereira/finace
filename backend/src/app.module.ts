@@ -8,6 +8,7 @@ import { HealthController } from './core/health/health.controller';
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { CardsModule } from './modules/cards/cards.module';
 import { CategoriesModule } from './modules/categories/categories.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { RecurringModule } from './modules/recurring/recurring.module';
 import { TagsModule } from './modules/tags/tags.module';
 import { TransactionsModule } from './modules/transactions/transactions.module';
@@ -18,6 +19,7 @@ import { TransactionsModule } from './modules/transactions/transactions.module';
     AuthModule,
     AccountsModule,
     CardsModule,
+    DashboardModule,
     RecurringModule,
     CategoriesModule,
     TagsModule,

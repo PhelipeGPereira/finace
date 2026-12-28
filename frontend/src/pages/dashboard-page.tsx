@@ -5,7 +5,6 @@ import {
   BarChart3,
   CreditCard,
   Database,
-  LayoutDashboard,
   RefreshCw,
   Server,
   Table2,
@@ -13,11 +12,11 @@ import {
   Wallet,
 } from 'lucide-react';
 import { formatMonthYear, todayCivil } from '@finace/shared';
+import { MonthKpis } from '@/features/dashboard/month-kpis';
 import { PageHeader } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMe } from '@/features/auth/hooks';
 import { fetchSystemStatus } from '@/lib/api';
@@ -85,35 +84,9 @@ export function DashboardPage() {
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <Card>
-          <CardHeader className="flex-row items-center justify-between gap-2">
-            <div className="space-y-1">
-              <CardTitle>Seu mês começa aqui</CardTitle>
-              <p className="text-[13px] text-fg-muted">
-                Os KPIs e gráficos chegam na F4, ligados aos dados reais dos lançamentos.
-              </p>
-            </div>
-            <LayoutDashboard className="size-5 shrink-0 text-fg-muted" aria-hidden />
-          </CardHeader>
-          <CardContent>
-            <div className="rounded-md border border-dashed bg-surface-2/40">
-              <EmptyState
-                icon={LayoutDashboard}
-                title="Ainda sem números para mostrar"
-                description="Na F4 este espaço recebe saldo das contas, entradas e saídas do mês, faturas em aberto, orçamento consumido e a evolução dos últimos meses — tudo vindo das mesmas consultas dos relatórios."
-                action={
-                  <Link to="/lancamentos">
-                    <Button variant="secondary" size="sm">
-                      Ir para lançamentos
-                    </Button>
-                  </Link>
-                }
-              />
-            </div>
-          </CardContent>
-        </Card>
+      <MonthKpis />
 
+      <div className="max-w-md">
         <Card>
           <CardHeader>
             <CardTitle>Ambiente</CardTitle>
@@ -151,7 +124,7 @@ export function DashboardPage() {
       <section className="space-y-3">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-[13px] font-medium uppercase tracking-wide text-fg-muted">Módulos</h2>
-          <p className="text-xs text-fg-muted">F1 entregue · próximas fases abaixo</p>
+          <p className="text-xs text-fg-muted">Próximas fases abaixo</p>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

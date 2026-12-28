@@ -4,6 +4,7 @@ import type {
   AccountStatementQuery,
   CardDto,
   CreateCardInput,
+  DashboardDto,
   CreateRecurringRuleInput,
   Frequency,
   InvoiceSummaryDto,
@@ -215,6 +216,7 @@ export const api = {
     setActive: (id: string, active: boolean) =>
       request<{ ok: true }>(`/recurring/${id}/${active ? 'resume' : 'pause'}`, { method: 'POST' }),
   },
+  dashboard: () => request<DashboardDto>('/dashboard'),
   categories: {
     list: (query: Partial<ListCategoriesQuery> = {}) =>
       request<CategoryListResponse>(

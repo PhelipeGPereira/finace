@@ -395,3 +395,11 @@ export type ConfirmImportInput = z.infer<typeof confirmImportSchema>;
 // ---------------------------------------------------------------------------
 
 export const roleSchema = z.enum(ROLES);
+
+export interface DashboardDto {
+  balanceCents: number;
+  cardDebtCents: number;
+  incomeCents: number;
+  expenseCents: number;
+  pendingCents: number;
+}
