@@ -4,6 +4,8 @@ import type {
   AccountStatementQuery,
   CardDto,
   CreateCardInput,
+  CreateRecurringRuleInput,
+  Frequency,
   InvoiceSummaryDto,
   ApiProblem,
   AuthResponse,
@@ -196,6 +198,22 @@ export const api = {
     invoices: (id: string) => request<InvoiceSummaryDto[]>(`/cards/${id}/invoices`),
     create: (input: CreateCardInput) =>
       request<CardDto>('/cards', { method: 'POST', body: jsonBody(input) }),
+  },
+  recurring: {
+    list: () =>
+      request<
+        {
+          id: string;
+          description: string;
+          amountCents: number;
+          frequency: Frequency;
+          active: boolean;
+        }[]
+      >('/recurring'),
+    create: (input: CreateRecurringRuleInput) =>
+      request<{ ok: true }>('/recurring', { method: 'POST', body: jsonBody(input) }),
+    setActive: (id: string, active: boolean) =>
+      request<{ ok: true }>(`/recurring/${id}/${active ? 'resume' : 'pause'}`, { method: 'POST' }),
   },
   categories: {
     list: (query: Partial<ListCategoriesQuery> = {}) =>

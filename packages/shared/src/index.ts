@@ -36,3 +36,4 @@ export interface ApiProblem {
   errors?: Array<{ path: string; message: string }>;
 }
 export * from './card-invoices';
+export * from './recurrence';

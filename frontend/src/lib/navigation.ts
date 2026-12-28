@@ -5,6 +5,7 @@ import {
   CreditCard,
   LayoutDashboard,
   PiggyBank,
+  Repeat,
   Settings,
   Table2,
   Target,
@@ -18,6 +19,7 @@ export const NAV_GROUPS = [
     items: [
       { to: '/', label: 'Painel', icon: LayoutDashboard },
       { to: '/lancamentos', label: 'Lançamentos', icon: ArrowLeftRight },
+      { to: '/recorrencias', label: 'Recorrências', icon: Repeat },
       { to: '/planilha', label: 'Planilha', icon: Table2 },
     ],
   },

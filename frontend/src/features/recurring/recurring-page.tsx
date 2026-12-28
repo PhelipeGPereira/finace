@@ -1,0 +1,171 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import {
+  createRecurringRuleSchema,
+  formatCents,
+  FREQUENCIES,
+  FREQUENCY_LABELS,
+  todayCivil,
+  toISO,
+} from '@finace/shared';
+import { PageHeader } from '@/components/layout/page-header';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { MoneyInput } from '@/components/ui/money-input';
+import { categoriesForKind } from '@/features/categories/category-utils';
+import { api } from '@/lib/api';
+
+const FIELD = 'h-9 w-full rounded-md border bg-surface px-3 text-sm text-fg';
+
+export function RecurringPage() {
+  const queryClient = useQueryClient();
+  const rules = useQuery({ queryKey: ['recurring'], queryFn: api.recurring.list });
+  const accounts = useQuery({ queryKey: ['accounts', 'payers'], queryFn: () => api.accounts.list() });
+  const categories = useQuery({
+    queryKey: ['categories', 'recurring'],
+    queryFn: () => api.categories.list(),
+  });
+  const [form, setForm] = useState({
+    type: 'EXPENSE' as 'EXPENSE' | 'INCOME',
+    description: '',
+    amountCents: 0,
+    accountId: '',
+    categoryId: '',
+    frequency: 'MONTHLY' as (typeof FREQUENCIES)[number],
+    startDate: toISO(todayCivil()),
+    autoPost: false,
+  });
+  const [error, setError] = useState('');
+  const done = () => queryClient.invalidateQueries();
+  const create = useMutation({
+    mutationFn: api.recurring.create,
+    onSuccess: () => {
+      setForm((f) => ({ ...f, description: '', amountCents: 0 }));
+      void done();
+    },
+    onError: (e) => setError(e.message),
+  });
+  const toggle = useMutation({
+    mutationFn: (rule: { id: string; active: boolean }) =>
+      api.recurring.setActive(rule.id, !rule.active),
+    onSuccess: done,
+  });
+
+  function submit(event: FormEvent): void {
+    event.preventDefault();
+    const parsed = createRecurringRuleSchema.safeParse({
+      ...form,
+      categoryId: form.categoryId || null,
+    });
+    setError(parsed.success ? '' : 'Preencha descrição, valor, conta e data.');
+    if (parsed.success) create.mutate(parsed.data);
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Recorrências" description="Aluguel, assinaturas e salário lançados sozinhos." />
+
+      <form onSubmit={submit} className="grid items-end gap-3 sm:grid-cols-3">
+        <select
+          aria-label="Tipo"
+          className={FIELD}
+          value={form.type}
+          onChange={(e) =>
+            setForm({ ...form, type: e.target.value as 'EXPENSE' | 'INCOME', categoryId: '' })
+          }
+        >
+          <option value="EXPENSE">Despesa</option>
+          <option value="INCOME">Receita</option>
+        </select>
+        <Input
+          placeholder="Descrição"
+          value={form.description}
+          onChange={(e) => setForm({ ...form, description: e.target.value })}
+        />
+        <MoneyInput
+          value={form.amountCents}
+          onChange={(amountCents) => setForm((f) => ({ ...f, amountCents }))}
+        />
+        <select
+          aria-label="Conta"
+          className={FIELD}
+          value={form.accountId}
+          onChange={(e) => setForm({ ...form, accountId: e.target.value })}
+        >
+          <option value="">Conta ou cartão</option>
+          {accounts.data?.items
+            .filter((a) => !a.archived)
+            .map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+        </select>
+        <select
+          aria-label="Categoria"
+          className={FIELD}
+          value={form.categoryId}
+          onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+        >
+          <option value="">Sem categoria</option>
+          {categoriesForKind(categories.data?.items ?? [], form.type).map(({ category }) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Frequência"
+          className={FIELD}
+          value={form.frequency}
+          onChange={(e) =>
+            setForm({ ...form, frequency: e.target.value as (typeof FREQUENCIES)[number] })
+          }
+        >
+          {FREQUENCIES.map((f) => (
+            <option key={f} value={f}>
+              {FREQUENCY_LABELS[f]}
+            </option>
+          ))}
+        </select>
+        <label className="text-xs text-fg-muted">
+          Primeira data
+          <Input
+            type="date"
+            value={form.startDate}
+            onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+          />
+        </label>
+        <label className="flex h-9 items-center gap-2 text-[13px] text-fg-muted">
+          <input
+            type="checkbox"
+            checked={form.autoPost}
+            onChange={(e) => setForm({ ...form, autoPost: e.target.checked })}
+          />
+          Já lançar como pago
+        </label>
+        <Button type="submit" loading={create.isPending}>
+          Adicionar
+        </Button>
+      </form>
+      {error && <p className="text-[13px] text-danger">{error}</p>}
+
+      {rules.isError && <p className="text-danger">Não foi possível carregar.</p>}
+      {rules.data?.length === 0 && <p className="text-fg-muted">Nenhuma recorrência.</p>}
+      <ul className="divide-y rounded-lg border">
+        {rules.data?.map((rule) => (
+          <li key={rule.id} className="flex items-center justify-between gap-3 px-4 py-3">
+            <span className="text-sm text-fg">
+              {rule.description} · {formatCents(rule.amountCents)} ·{' '}
+              {FREQUENCY_LABELS[rule.frequency]}
+              {!rule.active && ' · pausada'}
+            </span>
+            <Button variant="secondary" size="sm" onClick={() => toggle.mutate(rule)}>
+              {rule.active ? 'Pausar' : 'Retomar'}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

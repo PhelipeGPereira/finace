@@ -28,6 +28,7 @@ import {
 } from '@/pages/module-pages';
 import { AccountsPage } from '@/features/accounts/accounts-page';
 import { CardsPage } from '@/features/cards/cards-page';
+import { RecurringPage } from '@/features/recurring/recurring-page';
 import { TransactionsPage } from '@/features/transactions/transactions-page';
 import { SettingsPage } from '@/pages/settings-page';
 import type { QueryClient } from '@tanstack/react-query';
@@ -149,6 +150,7 @@ const cardsRoute = makeAppRoute('/cartoes', CardsPage);
 const budgetsRoute = makeAppRoute('/orcamentos', BudgetsPage);
 const goalsRoute = makeAppRoute('/metas', GoalsPage);
 const reportsRoute = makeAppRoute('/relatorios', ReportsPage);
+const recurringRoute = makeAppRoute('/recorrencias', RecurringPage);
 const settingsRoute = makeAppRoute('/config', SettingsPage);
 
 const routeTree = rootRoute.addChildren([
@@ -162,6 +164,7 @@ const routeTree = rootRoute.addChildren([
     budgetsRoute,
     goalsRoute,
     reportsRoute,
+    recurringRoute,
     settingsRoute,
   ]),
 ]);
