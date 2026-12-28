@@ -282,6 +282,9 @@ export const createCardSchema = createCreditCardSchema
   .extend({ name: z.string().trim().min(1, 'Informe o nome').max(60) });
 export type CreateCardInput = z.infer<typeof createCardSchema>;
 
+export const updateCardSchema = createCardSchema.partial();
+export type UpdateCardInput = z.infer<typeof updateCardSchema>;
+
 export interface CardDto {
   id: string;
   accountId: string;

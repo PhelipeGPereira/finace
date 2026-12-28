@@ -25,6 +25,7 @@ import type {
   TransactionListResponse,
   UpdateAccountInput,
   UpdateCategoryInput,
+  UpdateCardInput,
   UpdateTransactionInput,
 } from '@finace/shared';
 
@@ -189,6 +190,9 @@ export const api = {
   },
   cards: {
     list: () => request<CardDto[]>('/cards'),
+    update: (id: string, input: UpdateCardInput) =>
+      request<CardDto>(`/cards/${id}`, { method: 'PATCH', body: jsonBody(input) }),
+    archive: (id: string) => request<{ id: string }>(`/cards/${id}/archive`, { method: 'POST' }),
     invoices: (id: string) => request<InvoiceSummaryDto[]>(`/cards/${id}/invoices`),
     create: (input: CreateCardInput) =>
       request<CardDto>('/cards', { method: 'POST', body: jsonBody(input) }),

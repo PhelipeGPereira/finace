@@ -1,10 +1,12 @@
-import { Controller, Get, Post } from '@nestjs/common';
+import { Controller, Get, HttpCode, Patch, Post } from '@nestjs/common';
 import {
   createCardSchema,
   idParamSchema,
   type CardDto,
   type CreateCardInput,
   type InvoiceSummaryDto,
+  updateCardSchema,
+  type UpdateCardInput,
 } from '@finace/shared';
 import { CurrentAuth } from '../../core/auth/decorators';
 import type { AuthContext } from '../../core/auth/auth.types';
@@ -26,6 +28,24 @@ export class CardsController {
     @ZParam(idParamSchema) params: { id: string },
   ): Promise<InvoiceSummaryDto[]> {
     return this.cards.invoices(auth, params.id);
+  }
+
+  @Patch(':id')
+  update(
+    @CurrentAuth() auth: AuthContext,
+    @ZParam(idParamSchema) params: { id: string },
+    @ZBody(updateCardSchema) body: UpdateCardInput,
+  ): Promise<CardDto> {
+    return this.cards.update(auth, params.id, body);
+  }
+
+  @HttpCode(200)
+  @Post(':id/archive')
+  archive(
+    @CurrentAuth() auth: AuthContext,
+    @ZParam(idParamSchema) params: { id: string },
+  ): Promise<{ id: string }> {
+    return this.cards.archive(auth, params.id);
   }
 
   @Post()

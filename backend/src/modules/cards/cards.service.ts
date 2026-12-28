@@ -1,10 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import {
   groupInvoices,
   todayCivil,
   type CardDto,
   type CreateCardInput,
   type InvoiceSummaryDto,
+  type UpdateCardInput,
 } from '@finace/shared';
 import { PrismaService } from '../../core/prisma/prisma.module';
 import type { AuthContext } from '../../core/auth/auth.types';
@@ -42,12 +43,7 @@ export class CardsService {
   }
 
   async invoices(auth: AuthContext, id: string): Promise<InvoiceSummaryDto[]> {
-    const card = await this.prisma.creditCard.findFirst({
-      where: { id, account: { workspaceId: auth.workspaceId } },
-    });
-    if (!card) {
-      throw new NotFoundException({ code: 'CARD_NOT_FOUND', title: 'Cartão não encontrado' });
-    }
+    const card = await this.find(auth, id);
 
     // Transferência para o cartão é pagamento de fatura, não entra no total.
     const rows = await this.prisma.transaction.findMany({
@@ -82,6 +78,45 @@ export class CardsService {
     );
   }
 
+  async update(auth: AuthContext, id: string, input: UpdateCardInput): Promise<CardDto> {
+    const card = await this.find(auth, id);
+    const { name, limitCents, ...rest } = input;
+    await this.prisma.creditCard.update({
+      where: { id: card.id },
+      data: {
+        ...rest,
+        ...(limitCents === undefined ? {} : { limitCents: BigInt(limitCents) }),
+        ...(name === undefined ? {} : { account: { update: { name } } }),
+      },
+    });
+    return (await this.list(auth)).find((item) => item.id === id)!;
+  }
+
+  /** Arquiva a conta do cartão. Com dívida, ela sumiria da vista: por isso recusa. */
+  async archive(auth: AuthContext, id: string): Promise<{ id: string }> {
+    const card = (await this.list(auth)).find((item) => item.id === id);
+    if (!card) throw cardNotFound();
+    if (card.availableCents < card.limitCents) {
+      throw new UnprocessableEntityException({
+        code: 'CARD_HAS_DEBT',
+        title: 'Pague o que está em aberto antes de arquivar o cartão',
+      });
+    }
+    await this.prisma.account.update({
+      where: { id: card.accountId },
+      data: { archivedAt: new Date() },
+    });
+    return { id };
+  }
+
+  private async find(auth: AuthContext, id: string) {
+    const card = await this.prisma.creditCard.findFirst({
+      where: { id, account: { workspaceId: auth.workspaceId } },
+    });
+    if (!card) throw cardNotFound();
+    return card;
+  }
+
   async create(auth: AuthContext, input: CreateCardInput): Promise<CardDto> {
     const { name, limitCents, ...card } = input;
     // Escrita aninhada: conta e cartão nascem na mesma transação.
@@ -106,4 +141,8 @@ export class CardsService {
       dueDay: card.dueDay,
     };
   }
+}
+
+function cardNotFound(): NotFoundException {
+  return new NotFoundException({ code: 'CARD_NOT_FOUND', title: 'Cartão não encontrado' });
 }

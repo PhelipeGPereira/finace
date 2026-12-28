@@ -1,6 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { createCardSchema, formatCents, todayCivil, toISO } from '@finace/shared';
+import {
+  createCardSchema,
+  formatCents,
+  todayCivil,
+  toISO,
+  type CardDto,
+  type CreateCardInput,
+} from '@finace/shared';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -16,10 +23,25 @@ export function CardsPage() {
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<string>();
-  const create = useMutation({
-    mutationFn: api.cards.create,
+  const [editing, setEditing] = useState<CardDto>();
+  function stopEditing(): void {
+    setEditing(undefined);
+    setForm(EMPTY);
+    setError('');
+  }
+  const archive = useMutation({
+    mutationFn: api.cards.archive,
     onSuccess: () => {
-      setForm(EMPTY);
+      stopEditing();
+      void queryClient.invalidateQueries();
+    },
+    onError: (e) => setError(e.message),
+  });
+  const create = useMutation({
+    mutationFn: (input: CreateCardInput) =>
+      editing ? api.cards.update(editing.id, input) : api.cards.create(input),
+    onSuccess: () => {
+      stopEditing();
       void queryClient.invalidateQueries();
     },
     onError: (e) => setError(e.message),
@@ -33,7 +55,17 @@ export function CardsPage() {
       dueDay: Number(form.dueDay),
     });
     setError(parsed.success ? '' : 'Preencha o nome e os dias (de 1 a 31).');
-    if (parsed.success) create.mutate(parsed.data);
+    if (!parsed.success) return;
+    if (
+      editing &&
+      editing.closingDay !== parsed.data.closingDay &&
+      !window.confirm(
+        'Mudar o dia de fechamento reorganiza também as faturas antigas, inclusive as pagas. Salvar?',
+      )
+    ) {
+      return;
+    }
+    create.mutate(parsed.data);
   }
 
   return (
@@ -63,8 +95,13 @@ export function CardsPage() {
           </label>
         ))}
         <Button type="submit" loading={create.isPending}>
-          Adicionar
+          {editing ? 'Salvar' : 'Adicionar'}
         </Button>
+        {editing && (
+          <Button type="button" variant="secondary" onClick={stopEditing}>
+            Cancelar
+          </Button>
+        )}
       </form>
       {error && <p className="text-[13px] text-danger">{error}</p>}
 
@@ -84,6 +121,31 @@ export function CardsPage() {
               </p>
               <Button variant="secondary" size="sm" onClick={() => setSelected(card.id)}>
                 Ver faturas
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setEditing(card);
+                  setError('');
+                  setForm({
+                    name: card.name,
+                    limitCents: card.limitCents,
+                    closingDay: String(card.closingDay),
+                    dueDay: String(card.dueDay),
+                  });
+                }}
+              >
+                Editar
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  if (window.confirm(`Arquivar o cartão ${card.name}?`)) archive.mutate(card.id);
+                }}
+              >
+                Arquivar
               </Button>
             </CardContent>
           </Card>
