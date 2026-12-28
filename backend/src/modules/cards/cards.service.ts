@@ -1,5 +1,11 @@
-import { Injectable } from '@nestjs/common';
-import { todayCivil, type CardDto, type CreateCardInput } from '@finace/shared';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  groupInvoices,
+  todayCivil,
+  type CardDto,
+  type CreateCardInput,
+  type InvoiceSummaryDto,
+} from '@finace/shared';
 import { PrismaService } from '../../core/prisma/prisma.module';
 import type { AuthContext } from '../../core/auth/auth.types';
 import { AccountsService } from '../accounts/accounts.service';
@@ -33,6 +39,36 @@ export class CardsService {
         dueDay: card.dueDay,
       };
     });
+  }
+
+  async invoices(auth: AuthContext, id: string): Promise<InvoiceSummaryDto[]> {
+    const card = await this.prisma.creditCard.findFirst({
+      where: { id, account: { workspaceId: auth.workspaceId } },
+    });
+    if (!card) {
+      throw new NotFoundException({ code: 'CARD_NOT_FOUND', title: 'Cartão não encontrado' });
+    }
+
+    // Transferência para o cartão é pagamento de fatura, não entra no total.
+    const rows = await this.prisma.transaction.findMany({
+      where: {
+        workspaceId: auth.workspaceId,
+        accountId: card.accountId,
+        deletedAt: null,
+        type: { in: ['EXPENSE', 'INCOME'] },
+      },
+      orderBy: [{ date: 'desc' }, { id: 'desc' }],
+    });
+
+    return groupInvoices(
+      card,
+      rows.map((row) => ({
+        description: row.description,
+        date: row.date,
+        amountCents: (row.type === 'INCOME' ? -1 : 1) * Number(row.amountCents),
+      })),
+      todayCivil(auth.workspaceTimezone),
+    );
   }
 
   async create(auth: AuthContext, input: CreateCardInput): Promise<CardDto> {

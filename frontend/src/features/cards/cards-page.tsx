@@ -15,6 +15,7 @@ export function CardsPage() {
   const cards = useQuery({ queryKey: ['cards'], queryFn: api.cards.list });
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState('');
+  const [selected, setSelected] = useState<string>();
   const create = useMutation({
     mutationFn: api.cards.create,
     onSuccess: () => {
@@ -81,10 +82,56 @@ export function CardsPage() {
               <p className="text-xs text-fg-muted">
                 Fecha dia {card.closingDay} · vence dia {card.dueDay}
               </p>
+              <Button variant="secondary" size="sm" onClick={() => setSelected(card.id)}>
+                Ver faturas
+              </Button>
             </CardContent>
           </Card>
         ))}
       </div>
+      {selected && <Invoices cardId={selected} />}
+    </div>
+  );
+}
+
+const br = (iso: string) => iso.split('-').reverse().join('/');
+
+function Invoices({ cardId }: { cardId: string }) {
+  const invoices = useQuery({
+    queryKey: ['cards', cardId, 'invoices'],
+    queryFn: () => api.cards.invoices(cardId),
+    staleTime: 0,
+  });
+
+  if (invoices.isPending) return <p className="text-fg-muted">Carregando faturas…</p>;
+  if (invoices.isError) return <p className="text-danger">Não foi possível carregar as faturas.</p>;
+  if (invoices.data.length === 0) return <p className="text-fg-muted">Nenhuma compra ainda.</p>;
+
+  return (
+    <div className="space-y-3">
+      {invoices.data.map((invoice) => (
+        <Card key={invoice.referenceMonth}>
+          <CardContent className="space-y-2 p-4">
+            <p className="font-medium text-fg">
+              Fatura {br(invoice.referenceMonth).slice(3)} · {formatCents(invoice.totalCents)}
+            </p>
+            <p className="text-xs text-fg-muted">
+              {invoice.status === 'OPEN' ? 'Aberta' : 'Fechada'} · fecha {br(invoice.closingDate)} ·
+              vence {br(invoice.dueDate)}
+            </p>
+            <ul className="text-[13px] text-fg-muted">
+              {invoice.items.map((item, index) => (
+                <li key={index} className="flex justify-between gap-3">
+                  <span>
+                    {br(item.date)} · {item.description}
+                  </span>
+                  <span>{formatCents(item.amountCents)}</span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ))}
     </div>
   );
 }

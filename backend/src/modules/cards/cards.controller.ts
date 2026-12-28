@@ -1,8 +1,14 @@
 import { Controller, Get, Post } from '@nestjs/common';
-import { createCardSchema, type CardDto, type CreateCardInput } from '@finace/shared';
+import {
+  createCardSchema,
+  idParamSchema,
+  type CardDto,
+  type CreateCardInput,
+  type InvoiceSummaryDto,
+} from '@finace/shared';
 import { CurrentAuth } from '../../core/auth/decorators';
 import type { AuthContext } from '../../core/auth/auth.types';
-import { ZBody } from '../../core/http/zod.decorators';
+import { ZBody, ZParam } from '../../core/http/zod.decorators';
 import { CardsService } from './cards.service';
 
 @Controller('cards')
@@ -12,6 +18,14 @@ export class CardsController {
   @Get()
   list(@CurrentAuth() auth: AuthContext): Promise<CardDto[]> {
     return this.cards.list(auth);
+  }
+
+  @Get(':id/invoices')
+  invoices(
+    @CurrentAuth() auth: AuthContext,
+    @ZParam(idParamSchema) params: { id: string },
+  ): Promise<InvoiceSummaryDto[]> {
+    return this.cards.invoices(auth, params.id);
   }
 
   @Post()

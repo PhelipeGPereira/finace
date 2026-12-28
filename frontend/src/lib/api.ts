@@ -4,6 +4,7 @@ import type {
   AccountStatementQuery,
   CardDto,
   CreateCardInput,
+  InvoiceSummaryDto,
   ApiProblem,
   AuthResponse,
   CategoryDto,
@@ -188,6 +189,7 @@ export const api = {
   },
   cards: {
     list: () => request<CardDto[]>('/cards'),
+    invoices: (id: string) => request<InvoiceSummaryDto[]>(`/cards/${id}/invoices`),
     create: (input: CreateCardInput) =>
       request<CardDto>('/cards', { method: 'POST', body: jsonBody(input) }),
   },
