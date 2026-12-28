@@ -45,6 +45,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test -w @finace/shared
+      - run: npm test -w backend
       - run: npm run build -w frontend
 
   database:

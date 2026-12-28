@@ -11,7 +11,7 @@
     "dev": "npm run build -w @finace/shared && concurrently -n api,web -c blue,magenta \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "build": "npm run build -w @finace/shared && npm run build -w backend && npm run build -w frontend",
     "typecheck": "npm run build -w @finace/shared && npm run typecheck -w backend && npm run typecheck -w frontend",
-    "test": "npm run test -w @finace/shared",
+    "test": "npm run build -w @finace/shared && npm run test -w @finace/shared && npm run test -w backend",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
     "db:migrate": "npm run prisma:migrate -w backend",

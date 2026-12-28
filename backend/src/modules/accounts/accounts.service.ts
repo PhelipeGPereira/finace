@@ -124,9 +124,9 @@ export class AccountsService {
         where: {
           workspaceId: auth.workspaceId,
           deletedAt: null,
-          ...participant,
           ...(dateFilter ? { date: dateFilter } : {}),
-          ...(cursorWhere ?? {}),
+          // Os dois filtros usam `OR`: espalhados no mesmo objeto, um apagaria o outro.
+          AND: [participant, cursorWhere ?? {}],
         },
         include: transactionInclude,
         orderBy: [{ date: 'desc' }, { id: 'desc' }],
