@@ -1,4 +1,4 @@
-import { compareCivil, invoiceCycle, toISO, type CivilDate, type InvoiceCycleConfig } from './dates';
+import { addMonths, compareCivil, invoiceCycle, toISO, type CivilDate, type InvoiceCycleConfig } from './dates';
 
 export interface InvoiceSummaryDto {
   referenceMonth: string;
@@ -62,4 +62,24 @@ export function groupInvoices(
   }
 
   return oldestFirst.reverse();
+}
+
+/**
+ * Data de cada parcela, garantindo uma por fatura. O ajuste de fim de mês pode
+ * jogar duas parcelas na mesma fatura (31/01 → 28/02 com fechamento dia 30);
+ * nesse caso usa o dia 1, que sempre fica antes do fechamento.
+ */
+export function installmentDates(
+  card: InvoiceCycleConfig,
+  purchase: CivilDate,
+  count: number,
+): CivilDate[] {
+  const first = invoiceCycle(card, purchase).referenceMonth;
+
+  return Array.from({ length: count }, (_, index) => {
+    const expected = addMonths(first, index);
+    const date = addMonths(purchase, index);
+    const landed = invoiceCycle(card, date).referenceMonth;
+    return compareCivil(landed, expected) === 0 ? date : expected;
+  });
 }

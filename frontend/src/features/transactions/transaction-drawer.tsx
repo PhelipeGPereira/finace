@@ -41,6 +41,7 @@ interface TxFormValues {
   description: string;
   amountCents: number;
   date: string;
+  installments: number;
   dueDate: string;
   paid: boolean;
   accountId: string;
@@ -67,6 +68,7 @@ function defaultsFor(transaction: TransactionDto | null, accounts: AccountDto[])
       description: '',
       amountCents: 0,
       date: toISO(todayCivil()),
+      installments: 1,
       dueDate: '',
       paid: false,
       accountId: fallback,
@@ -83,6 +85,7 @@ function defaultsFor(transaction: TransactionDto | null, accounts: AccountDto[])
     description: transaction.description,
     amountCents: transaction.amountCents,
     date: transaction.date,
+    installments: 1,
     dueDate: transaction.dueDate ?? '',
     paid: transaction.paidAt !== null,
     accountId: transaction.accountId,
@@ -156,6 +159,10 @@ export function TransactionDrawer({
     categories,
     type === 'INCOME' ? 'INCOME' : 'EXPENSE',
   ).filter(({ category }) => !category.archived || category.id === transaction?.category?.id);
+  const canSplit =
+    !editing &&
+    type === 'EXPENSE' &&
+    accounts.find((account) => account.id === accountId)?.type === 'CREDIT_CARD';
   const destinationOptions = accountOptions.filter((account) => account.id !== accountId);
 
   function handleTypeChange(next: TxType): void {
@@ -196,6 +203,7 @@ export function TransactionDrawer({
       paymentMethod: values.paymentMethod,
       notes: values.notes.trim() || null,
       tagNames: values.tagNames,
+      installments: canSplit ? values.installments : undefined,
     };
 
     try {
@@ -380,6 +388,22 @@ export function TransactionDrawer({
             <Input id="tx-date" type="date" invalid={Boolean(errors.date)} {...register('date')} />
             {errors.date && <p className="text-xs text-danger">{errors.date.message}</p>}
           </div>
+
+          {canSplit && (
+            <div className="space-y-1.5">
+              <Label htmlFor="tx-installments">Parcelas</Label>
+              <Input
+                id="tx-installments"
+                type="number"
+                min={1}
+                max={60}
+                {...register('installments', { valueAsNumber: true })}
+              />
+              {errors.installments && (
+                <p className="text-xs text-danger">{errors.installments.message}</p>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="space-y-3 rounded-md border bg-surface-2/30 p-3">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { groupInvoices } from './card-invoices';
-import { parseCivil } from './dates';
+import { groupInvoices, installmentDates } from './card-invoices';
+import { invoiceCycle, parseCivil, toISO } from './dates';
 
 describe('groupInvoices', () => {
   const buy = (date: string, amountCents: number) => ({
@@ -43,5 +43,13 @@ describe('groupInvoices', () => {
       parseCivil('2026-12-28'),
     );
     expect(invoice.status).toBe('OVERDUE');
+  });
+
+  it('coloca uma parcela em cada fatura, mesmo no fim do mês', () => {
+    const card = { closingDay: 30, dueDay: 10 };
+    const months = installmentDates(card, parseCivil('2027-01-31'), 4).map((date) =>
+      toISO(invoiceCycle(card, date).referenceMonth),
+    );
+    expect(months).toEqual(['2027-02-01', '2027-03-01', '2027-04-01', '2027-05-01']);
   });
 });

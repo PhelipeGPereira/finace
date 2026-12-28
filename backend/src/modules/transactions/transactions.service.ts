@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   ConflictException,
   Injectable,
@@ -18,6 +19,8 @@ import {
   type TransactionTotalsDto,
   type TxType,
   type UpdateTransactionInput,
+  installmentDates,
+  splitInstallments,
 } from '@finace/shared';
 import { PrismaService } from '../../core/prisma/prisma.module';
 import type { AuthContext } from '../../core/auth/auth.types';
@@ -89,15 +92,6 @@ export class TransactionsService {
     input: CreateTransactionInput,
     idempotencyKey?: string,
   ): Promise<TransactionDto> {
-    if (input.installments && input.installments > 1) {
-      throw new UnprocessableEntityException({
-        code: 'INSTALLMENTS_NOT_SUPPORTED',
-        title: 'Parcelamento ainda não disponível',
-        detail:
-          'Parcelamento entra junto com cartões e faturas. Registre a compra à vista por ora.',
-      });
-    }
-
     if (idempotencyKey) {
       const existing = await this.findByIdempotencyKey(auth.workspaceId, idempotencyKey);
       if (existing) return this.toDto(auth, existing.id);
@@ -107,36 +101,49 @@ export class TransactionsService {
     await this.assertAccounts(auth, input.accountId, input.destinationAccountId, true);
     await this.assertCategoryKind(auth, input.type, input.categoryId);
     const tagIds = await this.resolveTags(auth, input);
+    const parts = await this.planInstallments(auth, input);
 
     try {
       const created = await this.prisma.$transaction(async (tx) => {
-        const row = await tx.transaction.create({
-          data: {
-            workspaceId: auth.workspaceId,
-            type: input.type,
-            description: input.description,
-            amountCents: BigInt(input.amountCents),
-            date: parseCivil(input.date),
-            dueDate: input.dueDate ? parseCivil(input.dueDate) : null,
-            paidAt: input.paidAt ? new Date(input.paidAt) : null,
-            accountId: input.accountId,
-            destinationAccountId: input.destinationAccountId ?? null,
-            categoryId: input.categoryId ?? null,
-            paymentMethod: input.paymentMethod,
-            notes: input.notes ?? null,
-            createdById: auth.userId,
-            idempotencyKey: idempotencyKey ?? null,
-          },
-        });
+        const groupId = parts.length > 1 ? randomUUID() : null;
+        const rows = [];
 
-        if (tagIds?.length) {
-          await tx.transactionTag.createMany({
-            data: tagIds.map((tagId) => ({ transactionId: row.id, tagId })),
+        for (const [index, part] of parts.entries()) {
+          const row = await tx.transaction.create({
+            data: {
+              workspaceId: auth.workspaceId,
+              type: input.type,
+              description: groupId
+                ? `${input.description} (${index + 1}/${parts.length})`
+                : input.description,
+              amountCents: BigInt(part.amountCents),
+              date: part.date,
+              dueDate: !groupId && input.dueDate ? parseCivil(input.dueDate) : null,
+              paidAt: !groupId && input.paidAt ? new Date(input.paidAt) : null,
+              accountId: input.accountId,
+              destinationAccountId: input.destinationAccountId ?? null,
+              categoryId: input.categoryId ?? null,
+              paymentMethod: input.paymentMethod,
+              notes: input.notes ?? null,
+              createdById: auth.userId,
+              // A chave é única: fica só na primeira parcela.
+              idempotencyKey: index === 0 ? (idempotencyKey ?? null) : null,
+              installmentGroupId: groupId,
+              installmentNumber: groupId ? index + 1 : null,
+              installmentTotal: groupId ? parts.length : null,
+            },
           });
+          rows.push(row);
+
+          if (tagIds?.length) {
+            await tx.transactionTag.createMany({
+              data: tagIds.map((tagId) => ({ transactionId: row.id, tagId })),
+            });
+          }
         }
 
         return tx.transaction.findUniqueOrThrow({
-          where: { id: row.id },
+          where: { id: rows[0].id },
           include: transactionInclude,
         });
       });
@@ -150,6 +157,30 @@ export class TransactionsService {
       }
       throw error;
     }
+  }
+
+  /** Uma entrada por linha a gravar: a própria compra, ou uma por parcela. */
+  private async planInstallments(auth: AuthContext, input: CreateTransactionInput) {
+    const count = input.installments ?? 1;
+    const date = parseCivil(input.date);
+    if (count === 1) return [{ date, amountCents: input.amountCents }];
+
+    const card = await this.prisma.creditCard.findFirst({
+      where: { accountId: input.accountId, account: { workspaceId: auth.workspaceId } },
+    });
+    if (!card || input.type !== 'EXPENSE' || input.amountCents < count) {
+      throw new UnprocessableEntityException({
+        code: 'INVALID_INSTALLMENTS',
+        title: 'Parcelamento inválido',
+        detail: 'Só despesas no cartão de crédito podem ser parceladas, com 1 centavo ou mais por parcela.',
+      });
+    }
+
+    const amounts = splitInstallments(input.amountCents, count);
+    return installmentDates(card, date, count).map((day, index) => ({
+      date: day,
+      amountCents: amounts[index],
+    }));
   }
 
   async update(
