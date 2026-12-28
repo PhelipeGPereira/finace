@@ -5,7 +5,8 @@ export interface InvoiceSummaryDto {
   closingDate: string;
   dueDate: string;
   totalCents: number;
-  status: 'OPEN' | 'CLOSED';
+  paidCents: number;
+  status: 'OPEN' | 'CLOSED' | 'PARTIAL' | 'PAID' | 'OVERDUE';
   items: { description: string; date: string; amountCents: number }[];
 }
 
@@ -17,6 +18,7 @@ export function groupInvoices(
   card: InvoiceCycleConfig,
   entries: { description: string; date: CivilDate; amountCents: number }[],
   today: CivilDate,
+  paymentsCents = 0,
 ): InvoiceSummaryDto[] {
   const invoices = new Map<string, InvoiceSummaryDto>();
 
@@ -28,6 +30,7 @@ export function groupInvoices(
       closingDate: toISO(cycle.closingDate),
       dueDate: toISO(cycle.dueDate),
       totalCents: 0,
+      paidCents: 0,
       status: compareCivil(today, cycle.closingDate) > 0 ? 'CLOSED' : 'OPEN',
       items: [],
     };
@@ -36,5 +39,27 @@ export function groupInvoices(
     invoices.set(key, invoice);
   }
 
-  return [...invoices.values()].sort((a, b) => b.referenceMonth.localeCompare(a.referenceMonth));
+  const oldestFirst = [...invoices.values()].sort((a, b) =>
+    a.referenceMonth.localeCompare(b.referenceMonth),
+  );
+
+  // Pagamentos quitam a fatura mais antiga primeiro. Saldo credor de uma fatura
+  // (estorno maior que as compras) também abate as seguintes.
+  let credit = paymentsCents;
+  for (const invoice of oldestFirst) {
+    if (invoice.totalCents <= 0) {
+      credit -= invoice.totalCents;
+      invoice.status = 'PAID';
+      continue;
+    }
+    invoice.paidCents = Math.min(credit, invoice.totalCents);
+    credit -= invoice.paidCents;
+
+    // ISO `AAAA-MM-DD` ordena como data.
+    if (invoice.paidCents === invoice.totalCents) invoice.status = 'PAID';
+    else if (toISO(today) > invoice.dueDate) invoice.status = 'OVERDUE';
+    else if (invoice.paidCents > 0) invoice.status = 'PARTIAL';
+  }
+
+  return oldestFirst.reverse();
 }

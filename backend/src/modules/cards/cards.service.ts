@@ -60,6 +60,16 @@ export class CardsService {
       orderBy: [{ date: 'desc' }, { id: 'desc' }],
     });
 
+    const payments = await this.prisma.transaction.aggregate({
+      where: {
+        workspaceId: auth.workspaceId,
+        destinationAccountId: card.accountId,
+        deletedAt: null,
+        type: 'TRANSFER',
+      },
+      _sum: { amountCents: true },
+    });
+
     return groupInvoices(
       card,
       rows.map((row) => ({
@@ -68,6 +78,7 @@ export class CardsService {
         amountCents: (row.type === 'INCOME' ? -1 : 1) * Number(row.amountCents),
       })),
       todayCivil(auth.workspaceTimezone),
+      Number(payments._sum.amountCents ?? 0),
     );
   }
 

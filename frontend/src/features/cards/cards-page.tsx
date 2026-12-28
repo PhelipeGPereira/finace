@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { createCardSchema, formatCents } from '@finace/shared';
+import { createCardSchema, formatCents, todayCivil, toISO } from '@finace/shared';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -89,14 +89,46 @@ export function CardsPage() {
           </Card>
         ))}
       </div>
-      {selected && <Invoices cardId={selected} />}
+      {cards.data
+        ?.filter((card) => card.id === selected)
+        .map((card) => (
+          <Invoices key={card.id} cardId={card.id} cardAccountId={card.accountId} />
+        ))}
     </div>
   );
 }
 
 const br = (iso: string) => iso.split('-').reverse().join('/');
 
-function Invoices({ cardId }: { cardId: string }) {
+const STATUS = {
+  OPEN: 'Aberta',
+  CLOSED: 'Fechada',
+  PARTIAL: 'Paga em parte',
+  PAID: 'Paga',
+  OVERDUE: 'Vencida',
+};
+
+function Invoices({ cardId, cardAccountId }: { cardId: string; cardAccountId: string }) {
+  const queryClient = useQueryClient();
+  const accounts = useQuery({ queryKey: ['accounts', 'payers'], queryFn: () => api.accounts.list() });
+  const payers = accounts.data?.items.filter((a) => a.type !== 'CREDIT_CARD' && !a.archived) ?? [];
+  const [accountId, setAccountId] = useState('');
+  // Pagar é criar uma transferência: não é despesa e o limite volta sozinho.
+  const pay = useMutation({
+    mutationFn: (amountCents: number) =>
+      api.transactions.create({
+        type: 'TRANSFER',
+        description: 'Pagamento de fatura',
+        amountCents,
+        date: toISO(todayCivil()),
+        paidAt: new Date().toISOString(),
+        accountId,
+        destinationAccountId: cardAccountId,
+        paymentMethod: 'TRANSFER',
+      }),
+    onSuccess: () => queryClient.invalidateQueries(),
+  });
+
   const invoices = useQuery({
     queryKey: ['cards', cardId, 'invoices'],
     queryFn: () => api.cards.invoices(cardId),
@@ -107,8 +139,27 @@ function Invoices({ cardId }: { cardId: string }) {
   if (invoices.isError) return <p className="text-danger">Não foi possível carregar as faturas.</p>;
   if (invoices.data.length === 0) return <p className="text-fg-muted">Nenhuma compra ainda.</p>;
 
+  // Só a mais antiga em aberto recebe o botão: é nela que o pagamento entra.
+  const next = [...invoices.data].reverse().find((i) => i.status !== 'PAID');
+
   return (
     <div className="space-y-3">
+      <label className="block max-w-xs text-xs text-fg-muted">
+        Pagar com
+        <select
+          className="h-9 w-full rounded-md border bg-surface px-3 text-sm text-fg"
+          value={accountId}
+          onChange={(e) => setAccountId(e.target.value)}
+        >
+          <option value="">Escolha a conta</option>
+          {payers.map((account) => (
+            <option key={account.id} value={account.id}>
+              {account.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {pay.isError && <p className="text-[13px] text-danger">{pay.error.message}</p>}
       {invoices.data.map((invoice) => (
         <Card key={invoice.referenceMonth}>
           <CardContent className="space-y-2 p-4">
@@ -116,9 +167,19 @@ function Invoices({ cardId }: { cardId: string }) {
               Fatura {br(invoice.referenceMonth).slice(3)} · {formatCents(invoice.totalCents)}
             </p>
             <p className="text-xs text-fg-muted">
-              {invoice.status === 'OPEN' ? 'Aberta' : 'Fechada'} · fecha {br(invoice.closingDate)} ·
+              {STATUS[invoice.status]} · pago {formatCents(invoice.paidCents)} · fecha {br(invoice.closingDate)} ·
               vence {br(invoice.dueDate)}
             </p>
+            {invoice === next && (
+              <Button
+                size="sm"
+                disabled={!accountId}
+                loading={pay.isPending}
+                onClick={() => pay.mutate(invoice.totalCents - invoice.paidCents)}
+              >
+                Pagar {formatCents(invoice.totalCents - invoice.paidCents)}
+              </Button>
+            )}
             <ul className="text-[13px] text-fg-muted">
               {invoice.items.map((item, index) => (
                 <li key={index} className="flex justify-between gap-3">
