@@ -64,7 +64,7 @@ export function DashboardKpis({ data, isPending, period, query }: DashboardKpisP
     accountId: query.accountId,
     categoryId: query.categoryId,
   };
-  const periodHint = `Competência · ${periodLabel(period)}`;
+  const periodHint = `Pela data do lançamento · ${periodLabel(period)}`;
 
   const today = todayCivil();
   const upcomingFrom = toISO(today);
@@ -76,7 +76,7 @@ export function DashboardKpis({ data, isPending, period, query }: DashboardKpisP
     <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-4">
       <KpiCard
         className="min-w-[82%] snap-start sm:min-w-0"
-        label="Saldo total disponível"
+        label="Saldo nas contas"
         valueCents={kpis.balanceCents}
         tone={kpis.balanceCents < 0 ? 'expense' : 'neutral'}
         hint="Contas que não são cartão de crédito."
@@ -112,11 +112,11 @@ export function DashboardKpis({ data, isPending, period, query }: DashboardKpisP
       />
       <KpiCard
         className="min-w-[82%] snap-start sm:min-w-0"
-        label="Resultado do período"
+        label="Resultado (entradas − saídas)"
         valueCents={kpis.resultCents}
         tone={resultTone}
         delta={<DeltaIndicator delta={kpis.deltas.result} goodWhen="up" />}
-        hint="Receitas menos despesas, por competência."
+        hint="Inclui o que ainda não foi pago ou recebido."
         action={
           <DetailLink
             to="/lancamentos"
@@ -126,7 +126,7 @@ export function DashboardKpis({ data, isPending, period, query }: DashboardKpisP
       />
       <KpiCard
         className="min-w-[82%] snap-start sm:min-w-0"
-        label="Despesas pendentes"
+        label="A pagar no período"
         valueCents={kpis.pendingCents}
         tone={kpis.pendingCents > 0 ? 'expense' : 'muted'}
         delta={<DeltaIndicator delta={kpis.deltas.pending} goodWhen="down" />}
@@ -177,7 +177,7 @@ export function DashboardKpis({ data, isPending, period, query }: DashboardKpisP
       />
       <KpiCard
         className="min-w-[82%] snap-start sm:min-w-0"
-        label="Patrimônio"
+        label="Contas menos cartões"
         valueCents={kpis.patrimonyCents}
         tone={kpis.patrimonyCents < 0 ? 'expense' : 'neutral'}
         hint={`Disponível menos ${formatCents(kpis.cardDebtCents)} em cartões.`}

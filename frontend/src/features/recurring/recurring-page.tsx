@@ -63,7 +63,7 @@ export function RecurringPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Recorrências" description="Aluguel, assinaturas e salário lançados sozinhos." />
+      <PageHeader title="Recorrências" description="Contas fixas, como aluguel, assinatura e salário. Cadastre uma vez e o app lança sozinho." />
 
       <form onSubmit={submit} className="grid items-end gap-3 sm:grid-cols-3">
         <select

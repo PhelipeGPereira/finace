@@ -70,7 +70,7 @@ export function CardsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Cartões" description="Limite, fechamento e vencimento de cada cartão." />
+      <PageHeader title="Cartões" description="Cada compra entra em uma fatura. Pagar a fatura só move o dinheiro da conta: não conta como um novo gasto." />
 
       <form onSubmit={submit} className="grid items-end gap-3 sm:grid-cols-5">
         <label className="text-xs text-fg-muted">

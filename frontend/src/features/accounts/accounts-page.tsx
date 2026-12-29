@@ -182,7 +182,7 @@ export function AccountsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Contas"
-        description="Saldos calculados a partir do saldo inicial e de tudo o que passou por cada conta."
+        description="Onde seu dinheiro fica: banco, poupança e carteira. Cadastre uma vez e consulte o saldo."
         actions={
           <>
             <label className="flex cursor-pointer select-none items-center gap-2 text-[13px] text-fg-muted">
@@ -202,9 +202,9 @@ export function AccountsPage() {
 
       <div className="grid gap-3 sm:grid-cols-3">
         <KpiCard
-          label="Patrimônio líquido"
+          label="Contas menos cartões"
           valueCents={totals?.netCents}
-          hint="Ativos menos dívidas de cartão."
+          hint="O que há nas contas, descontando o que se deve no cartão."
         />
         <KpiCard
           label="Disponível"

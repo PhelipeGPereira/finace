@@ -499,7 +499,7 @@ export function SpreadsheetPage() {
     <div className="space-y-5">
       <PageHeader
         title="Planilha"
-        description="Edite lançamentos como numa planilha, com validação, desfazer e totais das linhas filtradas."
+        description="Os mesmos lançamentos em formato de planilha, para corrigir ou incluir vários de uma vez."
         actions={
           <>
             <Button

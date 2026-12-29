@@ -321,7 +321,7 @@ export function TransactionsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Lançamentos"
-        description="Receitas, despesas e transferências. O saldo de cada conta é a soma de tudo o que passou por ela."
+        description="Registre aqui o que você pagou, recebeu ou transferiu entre suas contas."
         actions={
           <Button onClick={openCreate} disabled={accounts.isPending || activeAccounts.length === 0}>
             <Plus aria-hidden />
