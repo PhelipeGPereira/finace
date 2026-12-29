@@ -66,7 +66,7 @@ function RouteError({ reset }: { error: unknown; reset: () => void }) {
       <EmptyState
         icon={TriangleAlert}
         title="Algo saiu do previsto"
-        description="A tela não carregou. Tente de novo; se persistir, verifique a API e o banco."
+        description="A tela não carregou. Tente de novo; se continuar, reinicie o app."
         action={
           <button
             type="button"

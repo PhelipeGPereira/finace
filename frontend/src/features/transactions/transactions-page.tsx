@@ -528,7 +528,7 @@ export function TransactionsPage() {
           <EmptyState
             icon={RefreshCw}
             title="Não foi possível carregar os lançamentos"
-            description="Verifique a conexão com a API e tente novamente."
+            description="Verifique se o app está no ar e tente novamente."
             action={
               <Button variant="secondary" size="sm" onClick={() => void transactions.refetch()}>
                 <RefreshCw aria-hidden />

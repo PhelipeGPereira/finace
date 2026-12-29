@@ -20,7 +20,6 @@ export function PlaceholderPage({
   title,
   description,
   icon,
-  phase,
   planned,
 }: PlaceholderPageProps) {
   return (
@@ -29,7 +28,7 @@ export function PlaceholderPage({
         title={title}
         description={description}
         actions={
-          <Button variant="secondary" disabled title={`Disponível na ${phase}`}>
+          <Button variant="secondary" disabled title="Ainda não disponível">
             Em breve
             <ArrowRight aria-hidden />
           </Button>
@@ -39,7 +38,7 @@ export function PlaceholderPage({
       <div className="rounded-lg border bg-surface">
         <EmptyState
           icon={icon}
-          title={`${title} chega na ${phase}`}
+          title={`${title} ainda não está disponível`}
           description={`A fundação já está pronta. Este módulo entra no plano de execução com dados reais e testes.`}
         />
 

@@ -146,7 +146,7 @@ export function CategoriesSection() {
           <EmptyState
             icon={TriangleAlert}
             title="Não foi possível carregar as categorias"
-            description="Verifique a conexão com a API e tente novamente."
+            description="Verifique se o app está no ar e tente novamente."
             action={
               <Button variant="secondary" size="sm" onClick={() => void categories.refetch()}>
                 <RefreshCw aria-hidden />

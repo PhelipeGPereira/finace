@@ -679,7 +679,7 @@ export function SpreadsheetPage() {
             </div>
             <p className="mt-2 text-[11px] text-fg-muted/80">
               Arraste a borda do cabeçalho para redimensionar. A configuração fica salva neste
-              workspace.
+              espaço.
             </p>
           </div>
         )}
@@ -804,7 +804,7 @@ export function SpreadsheetPage() {
           <EmptyState
             icon={RefreshCw}
             title="Não foi possível carregar a planilha"
-            description="Verifique a conexão com a API e tente novamente."
+            description="Verifique se o app está no ar e tente novamente."
             action={
               <Button variant="secondary" size="sm" onClick={() => void spreadsheet.refetch()}>
                 <RefreshCw aria-hidden />
@@ -902,6 +902,16 @@ export function SpreadsheetPage() {
 
             {isDesktop && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t px-3 py-2 text-[11px] text-fg-muted">
+                <span className="w-full">
+                  Clique em uma célula e digite para alterar. Para várias linhas, marque-as e use a
+                  barra de ações.
+                </span>
+                <span>
+                  <Kbd>Setas</Kbd> mover
+                </span>
+                <span>
+                  <Kbd>Home</Kbd> / <Kbd>End</Kbd> primeira e última coluna
+                </span>
                 <span>
                   <Kbd>Enter</Kbd> editar/confirmar
                 </span>

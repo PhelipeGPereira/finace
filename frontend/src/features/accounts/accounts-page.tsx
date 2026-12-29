@@ -229,7 +229,7 @@ export function AccountsPage() {
         <EmptyState
           icon={TriangleAlert}
           title="Não foi possível carregar as contas"
-          description="Verifique a conexão com a API e tente novamente."
+          description="Verifique se o app está no ar e tente novamente."
           action={
             <Button variant="secondary" size="sm" onClick={() => void accounts.refetch()}>
               <RefreshCw aria-hidden />

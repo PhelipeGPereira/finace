@@ -72,7 +72,7 @@ export function DashboardPage() {
               <EmptyState
                 icon={RefreshCw}
                 title="Não foi possível carregar o painel"
-                description="Verifique a conexão com a API e tente novamente. Seus lançamentos continuam salvos."
+                description="Verifique se o app está no ar e tente novamente. Seus lançamentos continuam salvos."
                 action={
                   <Button
                     variant="secondary"
