@@ -1,19 +1,32 @@
-import { randomUUID } from 'node:crypto';
+﻿import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import type { Writable } from 'node:stream';
 import {
   ConflictException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
 import { Prisma } from '@prisma/client';
 import {
   parseCivil,
   toISO,
   todayCivil,
   validateTransferShape,
+  type BulkDeleteResultDto,
+  type BulkRestoreResultDto,
+  type BulkRestoreSnapshotInput,
+  type BulkRestoreSnapshotResultDto,
+  type BulkUpdateResultDto,
+  type BulkUpdateTransactionsInput,
   type CreateTransactionInput,
   type DuplicateTransactionInput,
+  type ExportTransactionsQuery,
   type ListTransactionsQuery,
+  type SpreadsheetQuery,
+  type SpreadsheetResponse,
+  type SpreadsheetSort,
   type TransactionDto,
   type TransactionListResponse,
   type TransactionTotalsDto,
@@ -27,6 +40,20 @@ import type { AuthContext } from '../../core/auth/auth.types';
 import { decodeCursor, encodeCursor } from '../../core/http/cursor';
 import { TagsService } from '../tags/tags.service';
 import { toTransactionDto, transactionInclude } from './transaction.mapper';
+import {
+  csvHeaderLine,
+  csvTransactionLine,
+  exportFilename,
+  totalsCsvLines,
+  writeXlsxStream,
+} from './transactions-export';
+
+type TransactionFilterQuery = Pick<
+  SpreadsheetQuery,
+  'from' | 'to' | 'accountId' | 'categoryId' | 'type' | 'status' | 'q'
+>;
+
+const EXPORT_BATCH_SIZE = 1_000;
 
 interface TagInput {
   tagIds?: string[];
@@ -76,6 +103,265 @@ export class TransactionsService {
       nextCursor: hasMore && last ? encodeCursor(this.cursorOf(query.sort, last)) : null,
       totals: this.totalsFrom(totalsRows, count),
     };
+  }
+
+  /**
+   * Grade da planilha (F5).
+   *
+   * Os totais vêm do mesmo `where` das linhas e do export — inclusive quando
+   * o teto de linhas da grade é atingido. Assim rodapé, painel e arquivo
+   * exportado nunca divergem.
+   */
+  async spreadsheet(auth: AuthContext, query: SpreadsheetQuery): Promise<SpreadsheetResponse> {
+    const today = todayCivil(auth.workspaceTimezone);
+    const base = await this.buildWhere(auth, query, today);
+
+    const [rows, count, totalsRows] = await Promise.all([
+      this.prisma.transaction.findMany({
+        where: { AND: base },
+        include: transactionInclude,
+        orderBy: this.orderBy(query),
+        take: query.limit,
+      }),
+      this.prisma.transaction.count({ where: { AND: base } }),
+      this.prisma.transaction.groupBy({
+        by: ['type'],
+        where: { AND: [...base, { type: { in: ['INCOME', 'EXPENSE'] } }] },
+        _sum: { amountCents: true },
+      }),
+    ]);
+
+    return {
+      items: rows.map((tx) => toTransactionDto(tx, today)),
+      totals: this.totalsFrom(totalsRows, count),
+      totalRows: count,
+      limited: count > rows.length,
+      limit: query.limit,
+    };
+  }
+
+  /**
+   * Export CSV/XLSX em stream, em lotes, com memória constante.
+   * A consulta (`base` + ordenação) e os totais são os mesmos da grade.
+   */
+  async export(
+    auth: AuthContext,
+    query: ExportTransactionsQuery,
+    reply: FastifyReply,
+  ): Promise<void> {
+    const today = todayCivil(auth.workspaceTimezone);
+    const base = await this.buildWhere(auth, query, today);
+
+    const [count, groupedTotals] = await Promise.all([
+      this.prisma.transaction.count({ where: { AND: base } }),
+      this.prisma.transaction.groupBy({
+        by: ['type'],
+        where: { AND: [...base, { type: { in: ['INCOME', 'EXPENSE'] } }] },
+        _sum: { amountCents: true },
+      }),
+    ]);
+    const totals = this.totalsFrom(groupedTotals, count);
+
+    const filename = exportFilename(query.format, toISO(today));
+    const disposition = `attachment; filename="${filename}"`;
+
+    const stream = reply.raw;
+    reply.hijack();
+
+    try {
+      if (query.format === 'csv') {
+        stream.writeHead(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': disposition,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        // BOM para o Excel pt-BR reconhecer UTF-8.
+        await writeChunk(stream, '\uFEFF');
+        let buffer = `${csvHeaderLine()}\r\n`;
+        for await (const tx of this.iterateExportRows(base, query, today)) {
+          buffer += `${csvTransactionLine(tx)}\r\n`;
+          if (buffer.length >= 64 * 1024) {
+            await writeChunk(stream, buffer);
+            buffer = '';
+          }
+        }
+        buffer += `${totalsCsvLines(totals).join('\r\n')}\r\n`;
+        if (buffer) await writeChunk(stream, buffer);
+        stream.end();
+        return;
+      }
+
+      stream.writeHead(200, {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': disposition,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+
+      // `WorkbookWriter` faz streaming das linhas direto no stream HTTP.
+      await writeXlsxStream(this.iterateExportRows(base, query, today), totals, stream);
+      if (!stream.writableEnded) stream.end();
+    } catch (error) {
+      // A resposta já foi entregue ao socket: garante que o cliente não fique pendurado.
+      if (!stream.headersSent) {
+        stream.writeHead(500, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+        });
+        stream.end(JSON.stringify({ code: 'EXPORT_FAILED', title: 'Falha ao exportar' }));
+      } else if (!stream.writableEnded) {
+        stream.destroy(error instanceof Error ? error : undefined);
+      }
+    }
+  }
+
+  private async *iterateExportRows(
+    base: Prisma.TransactionWhereInput[],
+    query: Pick<ExportTransactionsQuery, 'sort' | 'direction'>,
+    today: Date,
+  ): AsyncGenerator<TransactionDto> {
+    let cursorId: string | undefined;
+    for (;;) {
+      const rows = await this.prisma.transaction.findMany({
+        where: { AND: base },
+        include: transactionInclude,
+        orderBy: this.orderBy(query),
+        take: EXPORT_BATCH_SIZE,
+        ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
+      });
+      if (!rows.length) break;
+      for (const row of rows) yield toTransactionDto(row, today);
+      if (rows.length < EXPORT_BATCH_SIZE) break;
+      cursorId = rows[rows.length - 1].id;
+    }
+  }
+
+  /** Edição em lote = uma única instrução SQL e um único item de undo. */
+  async bulkUpdate(
+    auth: AuthContext,
+    input: BulkUpdateTransactionsInput,
+  ): Promise<BulkUpdateResultDto> {
+    const ids = [...new Set(input.ids)];
+    const rows = await this.prisma.transaction.findMany({
+      where: { workspaceId: auth.workspaceId, deletedAt: null, id: { in: ids } },
+      select: { id: true, type: true },
+    });
+    if (!rows.length) throw transactionNotFound();
+
+    const data: Prisma.TransactionUncheckedUpdateManyInput = {};
+
+    if (input.accountId !== undefined) {
+      await this.assertAccounts(auth, input.accountId, undefined, false);
+      if (rows.some((row) => row.type === 'TRANSFER')) {
+        throw new UnprocessableEntityException({
+          code: 'TRANSFER_BULK_UNSUPPORTED',
+          title: 'Transferência não entra nessa alteração em lote',
+          detail: 'Altere a conta de transferências individualmente para manter o destino válido.',
+        });
+      }
+      data.accountId = input.accountId;
+    }
+
+    if (input.categoryId === null) {
+      data.categoryId = null;
+    } else if (input.categoryId !== undefined) {
+      if (rows.some((row) => row.type === 'TRANSFER')) {
+        throw new UnprocessableEntityException({
+          code: 'TRANSFER_BULK_UNSUPPORTED',
+          title: 'Transferência não recebe categoria',
+          detail: 'Remova as transferências da seleção para alterar a categoria em lote.',
+        });
+      }
+      const kinds = new Set(rows.map((row) => row.type));
+      for (const type of kinds) {
+        await this.assertCategoryKind(auth, type, input.categoryId);
+      }
+      data.categoryId = input.categoryId;
+    }
+
+    if (input.paymentMethod !== undefined) data.paymentMethod = input.paymentMethod;
+    if (input.markPaid !== undefined) data.paidAt = input.markPaid ? new Date() : null;
+
+    const foundIds = rows.map((row) => row.id);
+    const result = await this.prisma.transaction.updateMany({
+      where: { workspaceId: auth.workspaceId, deletedAt: null, id: { in: foundIds } },
+      data,
+    });
+
+    return { updated: result.count, ids: foundIds };
+  }
+
+  async bulkDelete(auth: AuthContext, idsInput: string[]): Promise<BulkDeleteResultDto> {
+    const ids = [...new Set(idsInput)];
+    const rows = await this.prisma.transaction.findMany({
+      where: { workspaceId: auth.workspaceId, deletedAt: null, id: { in: ids } },
+      select: { id: true },
+    });
+    const foundIds = rows.map((row) => row.id);
+    if (foundIds.length) {
+      await this.prisma.transaction.updateMany({
+        where: { workspaceId: auth.workspaceId, deletedAt: null, id: { in: foundIds } },
+        data: { deletedAt: new Date() },
+      });
+    }
+    return { ids: foundIds };
+  }
+
+  async bulkRestore(auth: AuthContext, idsInput: string[]): Promise<BulkRestoreResultDto> {
+    const ids = [...new Set(idsInput)];
+    const rows = await this.prisma.transaction.findMany({
+      where: { workspaceId: auth.workspaceId, deletedAt: { not: null }, id: { in: ids } },
+      select: { id: true },
+    });
+    const foundIds = rows.map((row) => row.id);
+    if (foundIds.length) {
+      await this.prisma.transaction.updateMany({
+        where: { workspaceId: auth.workspaceId, id: { in: foundIds } },
+        data: { deletedAt: null },
+      });
+    }
+    return { restored: foundIds.length, ids: foundIds };
+  }
+
+  /**
+   * Restaura um snapshot de campos (Desfazer de lote) em uma única transação.
+   * Não revalida forma/categoria: o snapshot veio do próprio banco.
+   */
+  async bulkRestoreSnapshot(
+    auth: AuthContext,
+    input: BulkRestoreSnapshotInput,
+  ): Promise<BulkRestoreSnapshotResultDto> {
+    const seen = new Set<string>();
+    const items = input.items.filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+
+    const found = await this.prisma.transaction.findMany({
+      where: { workspaceId: auth.workspaceId, deletedAt: null, id: { in: items.map((i) => i.id) } },
+      select: { id: true },
+    });
+    const allowed = new Set(found.map((row) => row.id));
+    const valid = items.filter((item) => allowed.has(item.id));
+    if (!valid.length) throw transactionNotFound();
+
+    await this.prisma.$transaction(
+      valid.map((item) =>
+        this.prisma.transaction.update({
+          where: { id: item.id },
+          data: {
+            categoryId: item.categoryId,
+            accountId: item.accountId,
+            destinationAccountId: item.destinationAccountId,
+            paymentMethod: item.paymentMethod,
+            paidAt: item.paidAt ? new Date(item.paidAt) : null,
+          },
+        }),
+      ),
+    );
+    return { updated: valid.length };
   }
 
   async get(auth: AuthContext, id: string): Promise<TransactionDto> {
@@ -172,7 +458,8 @@ export class TransactionsService {
       throw new UnprocessableEntityException({
         code: 'INVALID_INSTALLMENTS',
         title: 'Parcelamento inválido',
-        detail: 'Só despesas no cartão de crédito podem ser parceladas, com 1 centavo ou mais por parcela.',
+        detail:
+          'Só despesas no cartão de crédito podem ser parceladas, com 1 centavo ou mais por parcela.',
       });
     }
 
@@ -363,7 +650,7 @@ export class TransactionsService {
 
   private async buildWhere(
     auth: AuthContext,
-    query: ListTransactionsQuery,
+    query: TransactionFilterQuery,
     today: Date,
   ): Promise<Prisma.TransactionWhereInput[]> {
     const and: Prisma.TransactionWhereInput[] = [
@@ -438,7 +725,10 @@ export class TransactionsService {
     return and;
   }
 
-  private orderBy(query: ListTransactionsQuery): Prisma.TransactionOrderByWithRelationInput[] {
+  private orderBy(query: {
+    sort: SpreadsheetSort | ListTransactionsQuery['sort'];
+    direction: 'asc' | 'desc';
+  }): Prisma.TransactionOrderByWithRelationInput[] {
     const direction = query.direction;
     switch (query.sort) {
       case 'amount':
@@ -447,6 +737,12 @@ export class TransactionsService {
         return [{ description: direction }, { id: direction }];
       case 'createdAt':
         return [{ createdAt: direction }, { id: direction }];
+      case 'account':
+        return [{ account: { name: direction } }, { id: direction }];
+      case 'category':
+        return [{ category: { name: direction } }, { id: direction }];
+      case 'type':
+        return [{ type: direction }, { id: direction }];
       case 'date':
       default:
         return [{ date: direction }, { id: direction }];
@@ -660,6 +956,11 @@ export class TransactionsService {
     });
     return toTransactionDto(tx, todayCivil(auth.workspaceTimezone));
   }
+}
+
+async function writeChunk(stream: Writable, chunk: string): Promise<void> {
+  if (stream.write(chunk)) return;
+  await once(stream, 'drain');
 }
 
 function toArray<T>(value: T | T[] | undefined): T[] {

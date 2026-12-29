@@ -260,6 +260,86 @@ export type ListTransactionsQuery = z.infer<typeof listTransactionsQuerySchema>;
 export type ListTagsQuery = z.infer<typeof listTagsQuerySchema>;
 
 // ---------------------------------------------------------------------------
+// Planilha (F5): grade, edição em lote e exportação
+// ---------------------------------------------------------------------------
+
+/** Colunas ordenáveis no servidor. `status` é derivado e fica fora da ordenação. */
+export const SPREADSHEET_SORTS = [
+  'date',
+  'amount',
+  'description',
+  'account',
+  'category',
+  'type',
+  'createdAt',
+] as const;
+export type SpreadsheetSort = (typeof SPREADSHEET_SORTS)[number];
+
+/**
+ * Filtros da planilha = os mesmos de `/transactions` (para o rodapé bater com
+ * o painel e com o export), sem cursor e com teto maior de linhas.
+ */
+export const spreadsheetQuerySchema = listTransactionsQuerySchema.omit({ cursor: true }).extend({
+  limit: z.coerce.number().int().min(1).max(10_000).default(5_000),
+  sort: z.enum(SPREADSHEET_SORTS).default('date'),
+});
+export type SpreadsheetQuery = z.infer<typeof spreadsheetQuerySchema>;
+
+export const EXPORT_FORMATS = ['csv', 'xlsx'] as const;
+export type ExportFormat = (typeof EXPORT_FORMATS)[number];
+
+export const exportTransactionsQuerySchema = spreadsheetQuerySchema.omit({ limit: true }).extend({
+  format: z.enum(EXPORT_FORMATS).default('csv'),
+});
+export type ExportTransactionsQuery = z.infer<typeof exportTransactionsQuerySchema>;
+
+export const bulkTransactionIdsSchema = z.object({
+  ids: z
+    .array(idSchema)
+    .min(1, 'Selecione ao menos um lançamento')
+    .max(5_000, 'Máximo de 5.000 lançamentos por vez'),
+});
+
+export const bulkUpdateTransactionsSchema = bulkTransactionIdsSchema
+  .extend({
+    /** `null` limpa a categoria; ausente não altera. */
+    categoryId: idSchema.nullish(),
+    accountId: idSchema.optional(),
+    paymentMethod: paymentMethodSchema.optional(),
+    markPaid: z.boolean().optional(),
+  })
+  .refine(
+    (value) =>
+      value.categoryId !== undefined ||
+      value.accountId !== undefined ||
+      value.paymentMethod !== undefined ||
+      value.markPaid !== undefined,
+    { message: 'Informe ao menos uma alteração' },
+  );
+
+export const bulkDeleteTransactionsSchema = bulkTransactionIdsSchema;
+export const bulkRestoreTransactionsSchema = bulkTransactionIdsSchema;
+
+/** Snapshot dos campos alteráveis para o "Desfazer" de um lote (uma transação). */
+export const bulkSnapshotItemSchema = z.object({
+  id: idSchema,
+  categoryId: idSchema.nullable(),
+  accountId: idSchema,
+  destinationAccountId: idSchema.nullable(),
+  paymentMethod: paymentMethodSchema,
+  paidAt: z.string().datetime().nullable(),
+});
+export const bulkRestoreSnapshotSchema = z.object({
+  items: z.array(bulkSnapshotItemSchema).min(1).max(5_000),
+});
+
+export type BulkUpdateTransactionsInput = z.infer<typeof bulkUpdateTransactionsSchema>;
+export type BulkDeleteTransactionsInput = z.infer<typeof bulkDeleteTransactionsSchema>;
+export type BulkRestoreTransactionsInput = z.infer<typeof bulkRestoreTransactionsSchema>;
+export type BulkRestoreSnapshotInput = z.infer<typeof bulkRestoreSnapshotSchema>;
+export type BulkSnapshotItem = z.infer<typeof bulkSnapshotItemSchema>;
+
+// ---------------------------------------------------------------------------
 // Cartões e faturas
 // ---------------------------------------------------------------------------
 

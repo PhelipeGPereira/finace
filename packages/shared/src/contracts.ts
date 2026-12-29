@@ -117,6 +117,35 @@ export interface TransactionListResponse {
   totals: TransactionTotalsDto;
 }
 
+export interface SpreadsheetResponse {
+  items: TransactionDto[];
+  /** Totais de **todas** as linhas filtradas, inclusive além de `items`. */
+  totals: TransactionTotalsDto;
+  totalRows: number;
+  /** `true` quando o filtro tem mais linhas do que o teto da grade. */
+  limited: boolean;
+  limit: number;
+}
+
+export interface BulkUpdateResultDto {
+  updated: number;
+  ids: string[];
+}
+
+export interface BulkDeleteResultDto {
+  /** Ids efetivamente excluídos (soft delete). */
+  ids: string[];
+}
+
+export interface BulkRestoreResultDto {
+  restored: number;
+  ids: string[];
+}
+
+export interface BulkRestoreSnapshotResultDto {
+  updated: number;
+}
+
 export interface StatementTotalsDto extends TransactionTotalsDto {
   /** Saldo da conta imediatamente antes de `from` (ou o saldo inicial). */
   openingCents: number;

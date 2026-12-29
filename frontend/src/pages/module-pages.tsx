@@ -1,24 +1,5 @@
-import { BarChart3, PiggyBank, Table2, Target } from 'lucide-react';
+import { BarChart3, PiggyBank, Target } from 'lucide-react';
 import { PlaceholderPage } from '@/components/layout/placeholder-page';
-
-export function SpreadsheetPage() {
-  return (
-    <PlaceholderPage
-      title="Planilha"
-      description="Edição em linha, no ritmo de uma planilha — mas com regras de verdade."
-      icon={Table2}
-      phase="F5"
-      planned={[
-        'Grade com edição inline, teclado e seleção em intervalo',
-        'Cálculo de saldo por linha e por mês',
-        'Colar do Excel com prévia e validação',
-        'Ordenação, filtros e colunas configuráveis',
-        'Undo/redo e salvamento com concorrência otimista',
-        'Exportação fiel ao que está na tela',
-      ]}
-    />
-  );
-}
 
 export function BudgetsPage() {
   return (

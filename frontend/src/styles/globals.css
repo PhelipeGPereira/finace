@@ -184,4 +184,31 @@
   .animate-sheet-in {
     animation: sheet-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
+
+  /* Planilha: fundo por estado da linha; células fixas herdam o fundo da linha. */
+  .sheet-row {
+    --row-bg: var(--surface);
+    background-color: var(--row-bg);
+  }
+
+  .sheet-row[data-state='pending'] {
+    --row-bg: color-mix(in srgb, var(--pending) 6%, var(--surface));
+  }
+
+  .sheet-row[data-state='overdue'] {
+    --row-bg: color-mix(in srgb, var(--expense) 8%, var(--surface));
+  }
+
+  .sheet-row[data-state='selected'] {
+    --row-bg: var(--accent-subtle);
+  }
+
+  .sheet-row:hover {
+    background-color: color-mix(in srgb, var(--fg) 5%, var(--row-bg));
+  }
+
+  .sheet-sticky {
+    position: sticky;
+    background-color: inherit;
+  }
 }

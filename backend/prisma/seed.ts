@@ -15,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaClient, type Prisma } from '@prisma/client';
 import { hash } from '@node-rs/argon2';
 import {
+  addDays,
   addMonths,
   clampDay,
   civil,
@@ -47,6 +48,18 @@ function dayOf(month: CivilDate, day: number): CivilDate {
 
 function noon(date: CivilDate): Date {
   return new Date(date.getTime() + 12 * 60 * 60 * 1000);
+}
+
+/** PRNG determinístico para o volume de demonstração ser sempre o mesmo. */
+function mulberry32(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 async function resetDemoData(): Promise<void> {
@@ -467,6 +480,95 @@ async function main(): Promise<void> {
         },
       });
     }
+  }
+
+  // Volume para a planilha virtualizada (F5): completa o workspace em 5.000
+  // lançamentos. São despesas comuns fora do cartão, para não alterar as
+  // faturas já fechadas acima; receitas/transferências continuam as do plano.
+  const currentCount = await prisma.transaction.count({
+    where: { workspaceId: workspace.id },
+  });
+  const fillerCount = Math.max(0, 5_000 - currentCount);
+  if (fillerCount > 0) {
+    const random = mulberry32(20261228);
+    const fillerCategories = [
+      'Mercado',
+      'Restaurantes',
+      'Delivery',
+      'Cafés',
+      'Combustível',
+      'Transporte público',
+      'Aplicativos',
+      'Farmácia',
+      'Academia',
+      'Streaming',
+      'Bares',
+      'Vestuário',
+      'Eletrônicos',
+      'Casa',
+      'Serviços',
+      'Livros',
+      'Hobbies',
+      'Viagens',
+    ];
+    const methods = ['PIX', 'DEBIT', 'CREDIT', 'CASH', 'BOLETO'] as const;
+    const filler: TxDraft[] = [];
+
+    for (let index = 0; index < fillerCount; index += 1) {
+      const category = fillerCategories[Math.floor(random() * fillerCategories.length)];
+      const method = methods[Math.floor(random() * methods.length)];
+      const roll = random();
+      const description = `Compra ${category.toLowerCase()} ${String(index + 1).padStart(4, '0')}`;
+      const amountCents = BigInt(cents(700 + Math.floor(random() * 38_000)));
+
+      if (roll >= 0.94) {
+        // Pendente: vence daqui a alguns dias.
+        filler.push({
+          workspaceId: workspace.id,
+          type: 'EXPENSE',
+          description,
+          amountCents,
+          date: today,
+          dueDate: addDays(today, 1 + Math.floor(random() * 10)),
+          accountId: method === 'CASH' ? wallet.id : checking.id,
+          categoryId: categoryId(category),
+          paymentMethod: method,
+        });
+      } else if (roll >= 0.86) {
+        // Atrasado: venceu em um mês anterior e segue sem pagamento.
+        const date = dayOf(months[Math.floor(random() * 11)], 1 + Math.floor(random() * 20));
+        filler.push({
+          workspaceId: workspace.id,
+          type: 'EXPENSE',
+          description,
+          amountCents,
+          date,
+          dueDate: date,
+          accountId: method === 'CASH' ? wallet.id : checking.id,
+          categoryId: categoryId(category),
+          paymentMethod: method,
+        });
+      } else {
+        const date = dayOf(
+          months[Math.floor(random() * months.length)],
+          1 + Math.floor(random() * 27),
+        );
+        filler.push({
+          workspaceId: workspace.id,
+          type: 'EXPENSE',
+          description,
+          amountCents,
+          date,
+          dueDate: date,
+          paidAt: noon(date),
+          accountId: method === 'CASH' || roll < 0.18 ? wallet.id : checking.id,
+          categoryId: categoryId(category),
+          paymentMethod: method,
+        });
+      }
+    }
+
+    await prisma.transaction.createMany({ data: filler });
   }
 
   // Orçamento mensal para cada mês da janela de 12 meses.

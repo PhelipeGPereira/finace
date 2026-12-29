@@ -1,5 +1,10 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
-import type { CategoryKind, DashboardQuery, ListTransactionsQuery } from '@finace/shared';
+import type {
+  CategoryKind,
+  DashboardQuery,
+  ListTransactionsQuery,
+  SpreadsheetQuery,
+} from '@finace/shared';
 import { api } from '@/lib/api';
 
 /** Filtros da lista de lançamentos. `cursor` fica de fora: é estado da paginação. */
@@ -14,8 +19,18 @@ export const financeKeys = {
     ['categories', { kind: kind ?? null, includeArchived }] as const,
   tags: ['tags'] as const,
   transactions: (filters: TransactionFilters) => ['transactions', filters] as const,
+  spreadsheet: (filters: Partial<SpreadsheetQuery>) => ['spreadsheet', filters] as const,
   dashboard: (filters: DashboardFilters) => ['dashboard', filters] as const,
 };
+
+export function spreadsheetQueryOptions(filters: SpreadsheetQuery) {
+  return queryOptions({
+    queryKey: financeKeys.spreadsheet(filters),
+    queryFn: () => api.transactions.spreadsheet(filters),
+    staleTime: 10_000,
+    placeholderData: (previous) => previous,
+  });
+}
 
 export function dashboardQueryOptions(filters: DashboardFilters) {
   return queryOptions({

@@ -2,7 +2,7 @@
 
 Aplicação de gestão financeira pessoal: lançamentos, contas, cartões e faturas, recorrências, orçamentos, relatórios e uma **planilha editável** estilo Excel. Moeda BRL, datas e números no padrão brasileiro.
 
-> **Status: F4 (dashboard) concluída.** Fundação, núcleo financeiro, cartões/faturas, recorrências e painel prontos. Próxima fase: **F5 · Planilha**.
+> **Status: F5 (planilha) concluída.** Fundação, núcleo financeiro, cartões/faturas, recorrências, painel e planilha prontos. Próxima fase: **F6 · Orçamentos e relatórios**.
 
 ## O que já funciona
 
@@ -14,8 +14,10 @@ Aplicação de gestão financeira pessoal: lançamentos, contas, cartões e fatu
 - Contas, categorias, lançamentos (filtros, busca, paginação por cursor, drawer e atalho `N`), transferências, cartões, faturas e parcelamentos.
 - Recorrências com materialização idempotente, pausar/retomar e projeção no painel.
 - Dashboard com 8 indicadores, 4 gráficos (Recharts), período global na URL (`?period=`), filtros de conta/categoria/tipo, skeletons e cache de 60 s.
+- Planilha virtualizada (TanStack Table + Virtual) com 5.000 linhas no seed, colunas Data/Descrição fixas, cabeçalho e rodapé de totais fixos, edição na célula com debounce e undo, validação inline, navegação completa por teclado, copiar/colar em bloco, ordenação, busca rápida, filtros, seleção em intervalo, edição/exclusão em lote com desfazer, colunas redimensionáveis/ocultáveis persistidas por workspace e visão em lista no mobile.
+- Exportação CSV/XLSX em streaming no servidor (mesma consulta e mesmos totais do rodapé — invariante I9), com 50 mil linhas em memória constante.
 - Frontend com shell (sidebar, topbar com seletor de período, tema claro/escuro) e páginas de auth.
-- `packages/shared`: dinheiro em centavos, datas civis, ciclos de fatura, parcelamento, recorrência, período global, `deltaFor`, `percentDelta` e contratos Zod — 68 testes.
+- `packages/shared`: dinheiro em centavos, datas civis, ciclos de fatura, parcelamento, recorrência, período global, `deltaFor`, `percentDelta` e contratos Zod — 77 testes (mais 13 testes no backend para exportação/planilha).
 - CI: lint, typecheck, testes, build do frontend e migration + seed contra PostgreSQL 16.
 
 ## Documentação
@@ -54,7 +56,7 @@ Abra http://localhost:5173 e entre com:
 - **E-mail:** `demo@finace.app`
 - **Senha:** `finace@2026`
 
-O seed cria um workspace com contas, cartão, doze meses de lançamentos, parcelamentos, faturas, orçamentos mensais e meta. Ele é **resetável e destrutivo para o workspace demo** — nunca rode em produção.
+O seed cria um workspace com contas, cartão, doze meses de lançamentos (5.000 transações para exercitar a planilha virtualizada), parcelamentos, faturas, orçamentos mensais e meta. Ele é **resetável e destrutivo para o workspace demo** — nunca rode em produção.
 
 ## Scripts
 

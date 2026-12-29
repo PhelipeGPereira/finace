@@ -19,9 +19,14 @@ import { RegisterPage } from '@/features/auth/register-page';
 import { meQueryOptions } from '@/features/auth/queries';
 import { isUnauthorized } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { validateDashboardSearch, validateTransactionsSearch } from '@/lib/search';
+import {
+  validateDashboardSearch,
+  validateSpreadsheetSearch,
+  validateTransactionsSearch,
+} from '@/lib/search';
 import { DashboardPage } from '@/pages/dashboard-page';
-import { BudgetsPage, GoalsPage, ReportsPage, SpreadsheetPage } from '@/pages/module-pages';
+import { BudgetsPage, GoalsPage, ReportsPage } from '@/pages/module-pages';
+import { SpreadsheetPage } from '@/features/spreadsheet/spreadsheet-page';
 import { AccountsPage } from '@/features/accounts/accounts-page';
 import { CardsPage } from '@/features/cards/cards-page';
 import { RecurringPage } from '@/features/recurring/recurring-page';
@@ -150,7 +155,12 @@ const transactionsRoute = createRoute({
   component: TransactionsPage,
   validateSearch: validateTransactionsSearch,
 });
-const spreadsheetRoute = makeAppRoute('/planilha', SpreadsheetPage);
+const spreadsheetRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/planilha',
+  component: SpreadsheetPage,
+  validateSearch: validateSpreadsheetSearch,
+});
 const accountsRoute = makeAppRoute('/contas', AccountsPage);
 const cardsRoute = makeAppRoute('/cartoes', CardsPage);
 const budgetsRoute = makeAppRoute('/orcamentos', BudgetsPage);

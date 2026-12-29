@@ -2,6 +2,12 @@ import type {
   AccountDto,
   AccountListResponse,
   AccountStatementQuery,
+  BulkDeleteResultDto,
+  BulkRestoreResultDto,
+  BulkRestoreSnapshotInput,
+  BulkRestoreSnapshotResultDto,
+  BulkUpdateResultDto,
+  BulkUpdateTransactionsInput,
   CardDto,
   CreateCardInput,
   DashboardDto,
@@ -18,11 +24,14 @@ import type {
   CreateTransactionInput,
   DuplicateTransactionInput,
   EnsureTagsInput,
+  ExportTransactionsQuery,
   ListCategoriesQuery,
   ListTagsQuery,
   ListTransactionsQuery,
   LoginInput,
   RegisterInput,
+  SpreadsheetQuery,
+  SpreadsheetResponse,
   StatementResponse,
   TagDto,
   TransactionDto,
@@ -282,8 +291,91 @@ export const api = {
         method: 'POST',
         body: jsonBody(input),
       }),
+    spreadsheet: (query: SpreadsheetQuery) =>
+      request<SpreadsheetResponse>(`/transactions/spreadsheet${transactionsQueryString(query)}`),
+    bulkUpdate: (input: BulkUpdateTransactionsInput) =>
+      request<BulkUpdateResultDto>('/transactions/bulk/update', {
+        method: 'POST',
+        body: jsonBody(input),
+      }),
+    bulkDelete: (ids: string[]) =>
+      request<BulkDeleteResultDto>('/transactions/bulk/delete', {
+        method: 'POST',
+        body: jsonBody({ ids }),
+      }),
+    bulkRestore: (ids: string[]) =>
+      request<BulkRestoreResultDto>('/transactions/bulk/restore', {
+        method: 'POST',
+        body: jsonBody({ ids }),
+      }),
+    bulkRestoreSnapshot: (input: BulkRestoreSnapshotInput) =>
+      request<BulkRestoreSnapshotResultDto>('/transactions/bulk/restore-snapshot', {
+        method: 'POST',
+        body: jsonBody(input),
+      }),
   },
 };
+
+function transactionsQueryString(query: Partial<SpreadsheetQuery>): string {
+  return queryString({
+    from: query.from,
+    to: query.to,
+    accountId: query.accountId,
+    categoryId: query.categoryId,
+    type: query.type,
+    status: query.status,
+    q: query.q,
+    sort: query.sort,
+    direction: query.direction,
+    limit: query.limit,
+  });
+}
+
+export interface ExportDownload {
+  blob: Blob;
+  filename: string;
+}
+
+/** Baixa o export em stream com os mesmos filtros da grade atual. */
+export async function downloadTransactionsExport(
+  query: ExportTransactionsQuery,
+): Promise<ExportDownload> {
+  const params = queryString({
+    from: query.from,
+    to: query.to,
+    accountId: query.accountId,
+    categoryId: query.categoryId,
+    type: query.type,
+    status: query.status,
+    q: query.q,
+    sort: query.sort,
+    direction: query.direction,
+    format: query.format,
+  });
+  const response = await fetch(`${API_BASE}/transactions/export${params}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+  });
+  if (!response.ok) {
+    const contentType = response.headers.get('content-type') ?? '';
+    const payload = contentType.includes('json') ? await response.json().catch(() => null) : null;
+    const problem: ApiProblem =
+      payload && typeof payload === 'object'
+        ? (payload as ApiProblem)
+        : {
+            type: 'about:blank',
+            title: 'Não foi possível exportar a planilha',
+            status: response.status,
+            code: 'EXPORT_FAILED',
+          };
+    throw new ApiError(problem, response.status);
+  }
+  const blob = await response.blob();
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const match = /filename="?([^";]+)"?/i.exec(disposition);
+  const filename = match?.[1] ?? `finace-lancamentos.${query.format}`;
+  return { blob, filename };
+}
 
 export interface SystemStatus {
   api: boolean;

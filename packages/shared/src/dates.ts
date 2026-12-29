@@ -141,6 +141,47 @@ export function formatCivilDate(date: CivilDate | string): string {
   return `${d}/${m}/${value.getUTCFullYear()}`;
 }
 
+/**
+ * Datas digitadas na planilha: `dd/mm/aaaa`, `aaaa-mm-dd`, `hoje`, `+1m`
+ * (meses), `-15d` (dias) ou `+1a` (anos). Rejeita o que não for data real.
+ */
+export function parseSpreadsheetDate(input: string, today: CivilDate = todayCivil()): CivilDate {
+  const raw = input.trim().toLowerCase();
+  if (!raw) throw new Error('Informe uma data');
+
+  if (raw === 'hoje' || raw === 'agora') return today;
+
+  const relative = /^([+-])(\d{1,3})([dma])$/.exec(raw);
+  if (relative) {
+    const signal = relative[1] === '-' ? -1 : 1;
+    const amount = Number(relative[2]) * signal;
+    const unit = relative[3];
+    if (unit === 'd') return addDays(today, amount);
+    if (unit === 'm') return addMonths(today, amount);
+    return addYears(today, amount);
+  }
+
+  const br = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(raw);
+  if (br) {
+    const [, d, m, y] = br;
+    const value = civil(Number(y), Number(m), Number(d));
+    const iso = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    if (toISO(value) !== iso) throw new Error('Data inexistente');
+    return value;
+  }
+
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (isoMatch) {
+    try {
+      return parseCivil(raw);
+    } catch {
+      throw new Error('Data inexistente');
+    }
+  }
+
+  throw new Error('Use dd/mm/aaaa, hoje ou +1m');
+}
+
 export function formatMonthYear(date: CivilDate | string): string {
   const value = toCivil(date);
   return new Intl.DateTimeFormat('pt-BR', {

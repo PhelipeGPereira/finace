@@ -1,8 +1,24 @@
-import { TX_TYPES, type DashboardQuery, type TxStatusDerived, type TxType } from '@finace/shared';
+import {
+  TX_TYPES,
+  type DashboardQuery,
+  type SpreadsheetSort,
+  type TxStatusDerived,
+  type TxType,
+} from '@finace/shared';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const PERIOD_RE = /^(\d{4}-\d{2}|\d{4}-Q[1-4]|\d{4}|\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2})$/;
 const STATUSES: readonly TxStatusDerived[] = ['PAID', 'PENDING', 'OVERDUE'];
+const SPREADSHEET_SORTS: readonly SpreadsheetSort[] = [
+  'date',
+  'amount',
+  'description',
+  'account',
+  'category',
+  'type',
+  'createdAt',
+];
+const DIRECTIONS = ['asc', 'desc'] as const;
 
 function text(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
@@ -46,6 +62,11 @@ export interface TransactionsSearch extends DashboardSearch {
   q?: string;
 }
 
+export interface SpreadsheetSearch extends TransactionsSearch {
+  sort?: SpreadsheetSort;
+  direction?: 'asc' | 'desc';
+}
+
 /** Valida `?period=&accountId=&categoryId=&type=` do painel. */
 export function validateDashboardSearch(search: Record<string, unknown>): DashboardSearch {
   return {
@@ -68,6 +89,22 @@ export function validateTransactionsSearch(search: Record<string, unknown>): Tra
     status: status(search.status),
     q: text(search.q),
   };
+}
+
+/** Valida a busca da planilha, incluindo ordenação no servidor. */
+export function validateSpreadsheetSearch(search: Record<string, unknown>): SpreadsheetSearch {
+  const base = validateTransactionsSearch(search);
+  const sortRaw = text(search.sort);
+  const directionRaw = text(search.direction);
+  const sort =
+    sortRaw && (SPREADSHEET_SORTS as readonly string[]).includes(sortRaw)
+      ? (sortRaw as SpreadsheetSort)
+      : undefined;
+  const direction =
+    directionRaw && (DIRECTIONS as readonly string[]).includes(directionRaw)
+      ? (directionRaw as 'asc' | 'desc')
+      : undefined;
+  return { ...base, sort, direction };
 }
 
 /** Monta o destino `search` de `/lancamentos` a partir dos filtros do painel. */
