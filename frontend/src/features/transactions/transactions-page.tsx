@@ -1,9 +1,11 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useSearch } from '@tanstack/react-router';
 import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
+  CalendarDays,
+  CalendarRange,
   Download,
   Filter,
   Inbox,
@@ -16,16 +18,14 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  endOfMonth,
   formatCivilDate,
+  monthPeriod,
   PAYMENT_METHOD_LABELS,
-  startOfMonth,
-  todayCivil,
+  periodLabel,
   toISO,
   TX_TYPE_LABELS,
   type AccountDto,
   type CategoryDto,
-  type CivilDate,
   type TransactionDto,
   type TxStatusDerived,
   type TxType,
@@ -50,7 +50,9 @@ import {
 } from '@/features/finance/queries';
 import { flattenCategories } from '@/features/categories/category-utils';
 import { txTypeTone } from '@/features/finance/transaction-utils';
+import { useGlobalPeriod } from '@/features/period/use-global-period';
 import { cn } from '@/lib/cn';
+import type { TransactionsSearch } from '@/lib/search';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { TransactionDrawer } from './transaction-drawer';
 
@@ -212,12 +214,22 @@ function TransactionRow({ tx, onEdit }: { tx: TransactionDto; onEdit: () => void
 }
 
 export function TransactionsPage() {
-  const [month, setMonth] = useState<CivilDate | null>(() => startOfMonth(todayCivil()));
-  const [type, setType] = useState<TxType | ''>('');
-  const [status, setStatus] = useState<TxStatusDerived | ''>('');
-  const [accountId, setAccountId] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [search, setSearch] = useState('');
+  const { period, setPeriod, updateSearch } = useGlobalPeriod();
+  const urlSearch = useSearch({ strict: false }) as TransactionsSearch;
+
+  const type = urlSearch.type ?? '';
+  const status = urlSearch.status ?? '';
+  const accountId = urlSearch.accountId ?? '';
+  const categoryId = urlSearch.categoryId ?? '';
+  const urlQuery = urlSearch.q ?? '';
+
+  const explicitFrom = urlSearch.from;
+  const explicitTo = urlSearch.to;
+  const hasExplicitRange = Boolean(explicitFrom || explicitTo);
+  const rangeFrom = explicitFrom ?? toISO(period.from);
+  const rangeTo = explicitTo ?? toISO(period.to);
+
+  const [search, setSearch] = useState(urlQuery);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -225,12 +237,22 @@ export function TransactionsPage() {
 
   const debouncedSearch = useDebouncedValue(search, 300);
 
+  // Busca digitada → URL (com debounce); URL (limpar/voltar) → campo.
+  // Só propaga quando o debounce alcançou o campo atual: evita religar um `q`
+  // antigo na URL depois de "Limpar" ou de voltar no histórico.
+  useEffect(() => {
+    if (debouncedSearch !== search) return;
+    const query = debouncedSearch.trim();
+    if (query === urlQuery) return;
+    updateSearch({ q: query || undefined });
+  }, [debouncedSearch, search, urlQuery, updateSearch]);
+
+  useEffect(() => {
+    setSearch((current) => (current.trim() === urlQuery ? current : urlQuery));
+  }, [urlQuery]);
+
   const filters = useMemo<TransactionFilters>(() => {
-    const next: TransactionFilters = {};
-    if (month) {
-      next.from = toISO(startOfMonth(month));
-      next.to = toISO(endOfMonth(month));
-    }
+    const next: TransactionFilters = { from: rangeFrom, to: rangeTo };
     if (type) next.type = type;
     if (status) next.status = status;
     if (accountId) next.accountId = accountId;
@@ -238,7 +260,7 @@ export function TransactionsPage() {
     const query = debouncedSearch.trim();
     if (query) next.q = query;
     return next;
-  }, [month, type, status, accountId, categoryId, debouncedSearch]);
+  }, [rangeFrom, rangeTo, type, status, accountId, categoryId, debouncedSearch]);
 
   const transactions = useInfiniteQuery(transactionsQueryOptions(filters));
   const accounts = useQuery(accountsQueryOptions(true));
@@ -253,7 +275,9 @@ export function TransactionsPage() {
   const tagSuggestions = (tags.data ?? []).map((tag) => tag.name);
   const activeAccounts = accountItems.filter((account) => !account.archived);
 
-  const hasFilters = Boolean(type || status || accountId || categoryId || search.trim());
+  const hasFilters = Boolean(
+    type || status || accountId || categoryId || search.trim() || hasExplicitRange,
+  );
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
@@ -279,12 +303,16 @@ export function TransactionsPage() {
   }
 
   function clearFilters(): void {
-    setType('');
-    setStatus('');
-    setAccountId('');
-    setCategoryId('');
     setSearch('');
-    setMonth(startOfMonth(todayCivil()));
+    updateSearch({
+      from: undefined,
+      to: undefined,
+      type: undefined,
+      status: undefined,
+      accountId: undefined,
+      categoryId: undefined,
+      q: undefined,
+    });
   }
 
   const empty = !transactions.isPending && !transactions.isError && items.length === 0;
@@ -319,7 +347,38 @@ export function TransactionsPage() {
 
       <Card className="p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <MonthPicker value={month} onChange={setMonth} />
+          {hasExplicitRange ? (
+            <div
+              className="flex h-9 items-center gap-1.5 rounded-md border bg-surface px-2.5 text-[13px] text-fg"
+              aria-label={`Intervalo filtrado: ${formatCivilDate(rangeFrom)} a ${formatCivilDate(rangeTo)}`}
+            >
+              <CalendarRange className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
+              <span className="tabular whitespace-nowrap">
+                {formatCivilDate(rangeFrom)} – {formatCivilDate(rangeTo)}
+              </span>
+              <button
+                type="button"
+                aria-label="Remover intervalo do painel"
+                onClick={() => updateSearch({ from: undefined, to: undefined })}
+                className="rounded p-0.5 text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
+              >
+                <X className="size-3.5" aria-hidden />
+              </button>
+            </div>
+          ) : period.kind === 'month' ? (
+            <MonthPicker
+              value={period.from}
+              showAllToggle={false}
+              onChange={(date) => {
+                if (date) setPeriod(monthPeriod(date).param);
+              }}
+            />
+          ) : (
+            <div className="flex h-9 items-center gap-1.5 rounded-md border bg-surface px-2.5 text-[13px] text-fg">
+              <CalendarDays className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
+              <span className="capitalize">{periodLabel(period)}</span>
+            </div>
+          )}
 
           <div className="relative min-w-[180px] flex-1">
             <Search
@@ -363,7 +422,11 @@ export function TransactionsPage() {
               <Select
                 id="filter-type"
                 value={type}
-                onChange={(event) => setType(event.target.value as TxType | '')}
+                onChange={(event) =>
+                  updateSearch({
+                    type: (event.target.value || undefined) as TxType | undefined,
+                  })
+                }
               >
                 <option value="">Todos</option>
                 {(Object.keys(TX_TYPE_LABELS) as TxType[]).map((value) => (
@@ -381,7 +444,11 @@ export function TransactionsPage() {
               <Select
                 id="filter-status"
                 value={status}
-                onChange={(event) => setStatus(event.target.value as TxStatusDerived | '')}
+                onChange={(event) =>
+                  updateSearch({
+                    status: (event.target.value || undefined) as TxStatusDerived | undefined,
+                  })
+                }
               >
                 <option value="">Todas</option>
                 <option value="PAID">Pago</option>
@@ -397,7 +464,7 @@ export function TransactionsPage() {
               <Select
                 id="filter-account"
                 value={accountId}
-                onChange={(event) => setAccountId(event.target.value)}
+                onChange={(event) => updateSearch({ accountId: event.target.value || undefined })}
               >
                 <option value="">Todas</option>
                 {accountItems.map((account) => (
@@ -415,7 +482,7 @@ export function TransactionsPage() {
               <Select
                 id="filter-category"
                 value={categoryId}
-                onChange={(event) => setCategoryId(event.target.value)}
+                onChange={(event) => updateSearch({ categoryId: event.target.value || undefined })}
               >
                 <option value="">Todas</option>
                 {flatCategories.map(({ category, depth }) => (

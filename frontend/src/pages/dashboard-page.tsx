@@ -1,158 +1,87 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import {
-  ArrowLeftRight,
-  BarChart3,
-  CreditCard,
-  Database,
-  RefreshCw,
-  Server,
-  Table2,
-  Target,
-  Wallet,
-} from 'lucide-react';
-import { formatMonthYear, todayCivil } from '@finace/shared';
-import { MonthKpis } from '@/features/dashboard/month-kpis';
+import { useSearch } from '@tanstack/react-router';
+import { RefreshCw } from 'lucide-react';
+import { periodLabel, toISO, type DashboardQuery } from '@finace/shared';
 import { PageHeader } from '@/components/layout/page-header';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
 import { useMe } from '@/features/auth/hooks';
-import { fetchSystemStatus } from '@/lib/api';
-import { cn } from '@/lib/cn';
+import { DashboardCharts, DashboardChartsSkeleton } from '@/features/dashboard/dashboard-charts';
+import { DashboardFilters } from '@/features/dashboard/dashboard-filters';
+import { DashboardKpis } from '@/features/dashboard/dashboard-kpis';
+import { dashboardQueryOptions } from '@/features/finance/queries';
+import { useGlobalPeriod } from '@/features/period/use-global-period';
+import type { DashboardSearch } from '@/lib/search';
 
-const MODULES = [
-  { to: '/lancamentos', label: 'Lançamentos', icon: ArrowLeftRight, phase: 'F1', ready: true },
-  { to: '/contas', label: 'Contas', icon: Wallet, phase: 'F1', ready: true },
-  { to: '/cartoes', label: 'Cartões', icon: CreditCard, phase: 'F2', ready: true },
-  { to: '/relatorios', label: 'Relatórios', icon: BarChart3, phase: 'F6', ready: false },
-  { to: '/planilha', label: 'Planilha', icon: Table2, phase: 'F5', ready: false },
-  { to: '/orcamentos', label: 'Orçamentos', icon: Target, phase: 'F6', ready: false },
-] as const;
-
-function StatusRow({
-  label,
-  ok,
-  detail,
-}: {
-  label: string;
-  ok: boolean | undefined;
-  detail: string;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 border-b px-4 py-3 last:border-b-0">
-      <div className="min-w-0">
-        <p className="text-[13px] font-medium text-fg">{label}</p>
-        <p className="truncate text-xs text-fg-muted">{detail}</p>
-      </div>
-      {ok === undefined ? (
-        <Skeleton className="h-5 w-16 rounded-full" />
-      ) : (
-        <Badge variant={ok ? 'income' : 'expense'}>{ok ? 'Operacional' : 'Indisponível'}</Badge>
-      )}
-    </div>
-  );
+function capitalize(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 export function DashboardPage() {
   const { data: me } = useMe();
-  const status = useQuery({
-    queryKey: ['system', 'status'],
-    queryFn: fetchSystemStatus,
-    refetchInterval: 30_000,
-    refetchOnWindowFocus: false,
-  });
+  const { period, updateSearch } = useGlobalPeriod();
+  const search = useSearch({ strict: false }) as DashboardSearch;
 
+  const query: DashboardQuery = {
+    from: toISO(period.from),
+    to: toISO(period.to),
+    accountId: search.accountId,
+    categoryId: search.categoryId,
+    type: search.type,
+  };
+
+  const dashboard = useQuery(dashboardQueryOptions(query));
   const firstName = me?.user.name.split(/\s+/)[0] ?? 'você';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title={`Olá, ${firstName}`}
-        description={`${me?.workspace.name ?? 'Seu espaço'} · ${formatMonthYear(todayCivil())}`}
-        actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void status.refetch()}
-            loading={status.isFetching}
-          >
-            <RefreshCw aria-hidden />
-            Verificar ambiente
-          </Button>
+        description={`${me?.workspace.name ?? 'Seu espaço'} · ${capitalize(periodLabel(period))}`}
+      />
+
+      <DashboardFilters
+        search={search}
+        onChange={(patch) =>
+          updateSearch({
+            accountId: 'accountId' in patch ? patch.accountId : search.accountId,
+            categoryId: 'categoryId' in patch ? patch.categoryId : search.categoryId,
+            type: 'type' in patch ? patch.type : search.type,
+          })
         }
       />
 
-      <MonthKpis />
-
-      <div className="max-w-md">
+      {dashboard.isError ? (
         <Card>
-          <CardHeader>
-            <CardTitle>Ambiente</CardTitle>
-            <p className="text-[13px] text-fg-muted">Verificação ao vivo da API e do PostgreSQL.</p>
-          </CardHeader>
-          <CardContent className="p-0">
-            <div className="border-t">
-              <StatusRow label="API" ok={status.data?.api} detail="NestJS · Fastify · /api/v1" />
-              <StatusRow
-                label="Banco de dados"
-                ok={status.data?.database}
-                detail="PostgreSQL 16 · Prisma"
-              />
-            </div>
-            <div className="flex items-center gap-2 border-t px-4 py-2.5 text-xs text-fg-muted">
-              <Server className="size-3.5" aria-hidden />
-              <span>
-                {status.data ? (
-                  <>
-                    Última verificação{' '}
-                    <time dateTime={status.data.checkedAt.toISOString()}>
-                      {status.data.checkedAt.toLocaleTimeString('pt-BR')}
-                    </time>
-                  </>
-                ) : (
-                  'Verificando…'
-                )}
-              </span>
-              <Database className="ml-auto size-3.5" aria-hidden />
-            </div>
-          </CardContent>
+          <EmptyState
+            icon={RefreshCw}
+            title="Não foi possível carregar o painel"
+            description="Verifique a conexão com a API e tente novamente. Seus lançamentos continuam salvos."
+            action={
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={dashboard.isFetching}
+                onClick={() => void dashboard.refetch()}
+              >
+                <RefreshCw aria-hidden />
+                Tentar novamente
+              </Button>
+            }
+          />
         </Card>
-      </div>
-
-      <section className="space-y-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-[13px] font-medium uppercase tracking-wide text-fg-muted">Módulos</h2>
-          <p className="text-xs text-fg-muted">Próximas fases abaixo</p>
+      ) : dashboard.isPending || !dashboard.data ? (
+        <div className="space-y-4" aria-busy="true">
+          <DashboardKpis data={undefined} isPending period={period} query={query} />
+          <DashboardChartsSkeleton />
         </div>
-
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {MODULES.map((module) => (
-            <Link
-              key={module.to}
-              to={module.to}
-              className={cn(
-                'group flex items-center gap-3 rounded-lg border bg-surface px-4 py-3.5',
-                'transition-colors hover:border-accent/40 hover:bg-surface-2/60',
-              )}
-            >
-              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-accent-subtle text-accent">
-                <module.icon className="size-4" aria-hidden />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-medium text-fg">{module.label}</span>
-                <span className="block text-xs text-fg-muted">
-                  {module.ready ? 'Disponível agora' : `Planejado para ${module.phase}`}
-                </span>
-              </span>
-              <span className="text-xs font-medium text-fg-muted transition-colors group-hover:text-accent">
-                Abrir
-              </span>
-            </Link>
-          ))}
+      ) : (
+        <div className="space-y-4">
+          <DashboardKpis data={dashboard.data} isPending={false} period={period} query={query} />
+          <DashboardCharts data={dashboard.data} query={query} />
         </div>
-      </section>
+      )}
     </div>
   );
 }

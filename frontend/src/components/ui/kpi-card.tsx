@@ -10,6 +10,7 @@ export interface KpiCardProps extends HTMLAttributes<HTMLDivElement> {
   hint?: ReactNode;
   tone?: MoneyTone;
   delta?: ReactNode;
+  action?: ReactNode;
 }
 
 export function KpiCard({
@@ -18,13 +19,17 @@ export function KpiCard({
   hint,
   tone = 'neutral',
   delta,
+  action,
   className,
   ...props
 }: KpiCardProps) {
   return (
     <div className={cn('rounded-lg border bg-surface p-4', className)} {...props}>
-      <p className="text-xs font-medium uppercase tracking-wide text-fg-muted">{label}</p>
-      <div className="mt-2 flex items-baseline gap-2">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-xs font-medium uppercase tracking-wide text-fg-muted">{label}</p>
+        {action && <span className="-mt-0.5 shrink-0">{action}</span>}
+      </div>
+      <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         {valueCents === undefined ? (
           <Skeleton className="h-7 w-28" />
         ) : (
@@ -32,7 +37,7 @@ export function KpiCard({
         )}
         {delta}
       </div>
-      {hint && <p className="mt-1 text-xs leading-4 text-fg-muted">{hint}</p>}
+      {hint && <div className="mt-1 text-xs leading-4 text-fg-muted">{hint}</div>}
     </div>
   );
 }

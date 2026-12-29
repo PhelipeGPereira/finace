@@ -1,9 +1,9 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router';
-import { CalendarDays, ChevronDown, LogOut, Menu } from 'lucide-react';
-import { formatMonthYear, todayCivil } from '@finace/shared';
+import { ChevronDown, LogOut, Menu } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
+import { PeriodSelector } from '@/components/layout/period-selector';
 import { useLogout, useMe } from '@/features/auth/hooks';
 import { titleForPath } from '@/lib/navigation';
 
@@ -51,13 +51,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
         {titleForPath(pathname)}
       </p>
 
-      <div
-        className="hidden items-center gap-1.5 rounded-md border bg-surface px-2.5 py-1.5 text-[13px] text-fg-muted sm:flex"
-        title="O seletor de período global chega na F4"
-      >
-        <CalendarDays className="size-3.5" aria-hidden />
-        <span className="capitalize">{formatMonthYear(todayCivil())}</span>
-      </div>
+      <PeriodSelector />
 
       <ThemeToggle />
 

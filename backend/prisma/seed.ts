@@ -2,8 +2,8 @@
  * Seed de demonstração do Finace.
  *
  * Cria um usuário (`demo@finace.app` / `finace@2026`), um workspace com
- * contas, cartão, categorias padrão, três meses de lançamentos coerentes,
- * orçamento do mês corrente e uma meta.
+ * contas, cartão, categorias padrão, doze meses de lançamentos coerentes,
+ * orçamentos mensais e uma meta.
  *
  * O seed é *resetável*: apaga o workspace demo antes de recriar. Nunca use
  * em produção.
@@ -73,6 +73,10 @@ async function main(): Promise<void> {
   await resetDemoData();
 
   const passwordHash = await hash(DEMO_PASSWORD);
+  const today = todayCivil();
+  const currentMonth = startOfMonth(today);
+  // As contas abrem um mês antes da janela de 12 meses do painel.
+  const openingDate = addMonths(currentMonth, -12);
 
   const { workspace, checking, wallet, savings, cardAccount, card } = await prisma.$transaction(
     async (tx) => {
@@ -98,7 +102,7 @@ async function main(): Promise<void> {
             type: 'CHECKING',
             institution: 'Nubank',
             openingBalanceCents: cents(250_000),
-            openingDate: addMonths(startOfMonth(todayCivil()), -3),
+            openingDate,
             color: '#8b5cf6',
             icon: 'landmark',
             sortOrder: 0,
@@ -109,8 +113,8 @@ async function main(): Promise<void> {
             workspaceId: workspace.id,
             name: 'Carteira',
             type: 'WALLET',
-            openingBalanceCents: cents(15_000),
-            openingDate: addMonths(startOfMonth(todayCivil()), -3),
+            openingBalanceCents: cents(200_000),
+            openingDate,
             color: '#0ea5e9',
             icon: 'wallet',
             sortOrder: 1,
@@ -123,7 +127,7 @@ async function main(): Promise<void> {
             type: 'SAVINGS',
             institution: 'Nubank',
             openingBalanceCents: cents(800_000),
-            openingDate: addMonths(startOfMonth(todayCivil()), -3),
+            openingDate,
             color: '#10b981',
             icon: 'piggy-bank',
             sortOrder: 2,
@@ -136,7 +140,7 @@ async function main(): Promise<void> {
             type: 'CREDIT_CARD',
             institution: 'Nubank',
             openingBalanceCents: 0n,
-            openingDate: addMonths(startOfMonth(todayCivil()), -3),
+            openingDate,
             color: '#a855f7',
             icon: 'credit-card',
             sortOrder: 3,
@@ -172,9 +176,7 @@ async function main(): Promise<void> {
     return match.id;
   };
 
-  const today = todayCivil();
-  const currentMonth = startOfMonth(today);
-  const months = [-2, -1, 0].map((offset) => addMonths(currentMonth, offset));
+  const months = Array.from({ length: 12 }, (_, index) => addMonths(currentMonth, index - 11));
 
   const transactions: TxDraft[] = [];
   const invoiceTotals = new Map<
@@ -410,7 +412,16 @@ async function main(): Promise<void> {
     }
   }
 
-  // Compras no cartão.
+  // Compras no cartão: uma compra recorrente por mês + compras pontuais.
+  for (const [index, month] of months.entries()) {
+    await addCardPurchase(
+      'Mercado no cartão',
+      28_000 + index * 750,
+      dayOf(month, 16),
+      1,
+      'Mercado',
+    );
+  }
   await addCardPurchase('Notebook', 359_900, dayOf(currentMonth, 8), 3, 'Eletrônicos');
   await addCardPurchase('Farmácia', 8_740, dayOf(currentMonth, 11), 1, 'Farmácia');
   await addCardPurchase(
@@ -458,7 +469,7 @@ async function main(): Promise<void> {
     }
   }
 
-  // Orçamento do mês corrente.
+  // Orçamento mensal para cada mês da janela de 12 meses.
   const budgetPlan: Array<[string, number]> = [
     ['Moradia', 300_000],
     ['Alimentação', 130_000],
@@ -469,14 +480,16 @@ async function main(): Promise<void> {
   ];
 
   await prisma.budget.createMany({
-    data: budgetPlan.map(([name, planned]) => ({
-      workspaceId: workspace.id,
-      categoryId: categoryId(name),
-      year: currentMonth.getUTCFullYear(),
-      month: currentMonth.getUTCMonth() + 1,
-      plannedCents: BigInt(planned),
-      alertAt: 80,
-    })),
+    data: months.flatMap((month, index) =>
+      budgetPlan.map(([name, planned]) => ({
+        workspaceId: workspace.id,
+        categoryId: categoryId(name),
+        year: month.getUTCFullYear(),
+        month: month.getUTCMonth() + 1,
+        plannedCents: BigInt(Math.round(planned * (1 + index * 0.01))),
+        alertAt: 80,
+      })),
+    ),
   });
 
   await prisma.goal.create({
@@ -489,11 +502,10 @@ async function main(): Promise<void> {
       color: '#10b981',
       monthsOfExpenses: 6,
       contributions: {
-        create: [
-          { amountCents: cents(150_000), date: dayOf(months[0], 6) },
-          { amountCents: cents(150_000), date: dayOf(months[1], 6) },
-          { amountCents: cents(150_000), date: dayOf(months[2], 6) },
-        ],
+        create: months.map((month) => ({
+          amountCents: cents(150_000),
+          date: dayOf(month, 6),
+        })),
       },
     },
   });

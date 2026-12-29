@@ -5,6 +5,7 @@ import type {
   CardDto,
   CreateCardInput,
   DashboardDto,
+  DashboardQuery,
   CreateRecurringRuleInput,
   Frequency,
   InvoiceSummaryDto,
@@ -216,7 +217,16 @@ export const api = {
     setActive: (id: string, active: boolean) =>
       request<{ ok: true }>(`/recurring/${id}/${active ? 'resume' : 'pause'}`, { method: 'POST' }),
   },
-  dashboard: () => request<DashboardDto>('/dashboard'),
+  dashboard: (query: Partial<DashboardQuery> = {}) =>
+    request<DashboardDto>(
+      `/dashboard${queryString({
+        from: query.from,
+        to: query.to,
+        accountId: query.accountId,
+        categoryId: query.categoryId,
+        type: query.type,
+      })}`,
+    ),
   categories: {
     list: (query: Partial<ListCategoriesQuery> = {}) =>
       request<CategoryListResponse>(

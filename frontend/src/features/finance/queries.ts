@@ -1,9 +1,10 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
-import type { CategoryKind, ListTransactionsQuery } from '@finace/shared';
+import type { CategoryKind, DashboardQuery, ListTransactionsQuery } from '@finace/shared';
 import { api } from '@/lib/api';
 
 /** Filtros da lista de lançamentos. `cursor` fica de fora: é estado da paginação. */
 export type TransactionFilters = Omit<Partial<ListTransactionsQuery>, 'cursor' | 'limit'>;
+export type DashboardFilters = Partial<DashboardQuery>;
 
 export const financeKeys = {
   accounts: (includeArchived: boolean) => ['accounts', { includeArchived }] as const,
@@ -13,7 +14,16 @@ export const financeKeys = {
     ['categories', { kind: kind ?? null, includeArchived }] as const,
   tags: ['tags'] as const,
   transactions: (filters: TransactionFilters) => ['transactions', filters] as const,
+  dashboard: (filters: DashboardFilters) => ['dashboard', filters] as const,
 };
+
+export function dashboardQueryOptions(filters: DashboardFilters) {
+  return queryOptions({
+    queryKey: financeKeys.dashboard(filters),
+    queryFn: () => api.dashboard(filters),
+    staleTime: 60_000,
+  });
+}
 
 export function accountsQueryOptions(includeArchived = false) {
   return queryOptions({

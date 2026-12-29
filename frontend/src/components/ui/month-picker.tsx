@@ -14,10 +14,17 @@ export interface MonthPickerProps {
   value: CivilDate | null;
   onChange: (value: CivilDate | null) => void;
   className?: string;
+  /** Exibe o botão "Tudo" (todo o histórico). */
+  showAllToggle?: boolean;
 }
 
 /** Navegação de competência mensal com opção de ver todo o histórico. */
-export function MonthPicker({ value, onChange, className }: MonthPickerProps) {
+export function MonthPicker({
+  value,
+  onChange,
+  className,
+  showAllToggle = true,
+}: MonthPickerProps) {
   const label = value ? formatMonthYear(value) : 'Todo o período';
 
   return (
@@ -47,13 +54,15 @@ export function MonthPicker({ value, onChange, className }: MonthPickerProps) {
           <ChevronRight aria-hidden />
         </Button>
       </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => onChange(value ? null : startOfMonth(todayCivil()))}
-      >
-        {value ? 'Tudo' : 'Mês atual'}
-      </Button>
+      {showAllToggle && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => onChange(value ? null : startOfMonth(todayCivil()))}
+        >
+          {value ? 'Tudo' : 'Mês atual'}
+        </Button>
+      )}
     </div>
   );
 }

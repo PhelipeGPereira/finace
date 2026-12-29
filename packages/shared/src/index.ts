@@ -37,3 +37,5 @@ export interface ApiProblem {
 }
 export * from './card-invoices';
 export * from './recurrence';
+export * from './period';
+export * from './dashboard';

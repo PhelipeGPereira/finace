@@ -2,7 +2,7 @@
 
 Aplicação de gestão financeira pessoal: lançamentos, contas, cartões e faturas, recorrências, orçamentos, relatórios e uma **planilha editável** estilo Excel. Moeda BRL, datas e números no padrão brasileiro.
 
-> **Status: F0 (fundação) concluída.** Monorepo, banco, autenticação, shell navegável e CI prontos. Próxima fase: **F1 · Núcleo financeiro**.
+> **Status: F4 (dashboard) concluída.** Fundação, núcleo financeiro, cartões/faturas, recorrências e painel prontos. Próxima fase: **F5 · Planilha**.
 
 ## O que já funciona
 
@@ -10,9 +10,12 @@ Aplicação de gestão financeira pessoal: lançamentos, contas, cartões e fatu
 - `MembershipGuard`: toda requisição autenticada é validada contra o workspace (header `x-workspace-id` permitido).
 - Erros no padrão `application/problem+json` com `code` estável e `requestId`.
 - Health/ready (`/api/v1/health`, `/api/v1/ready`), rate limit, helmet, CORS e logs pino.
-- Schema Prisma completo (12 invariantes do doc 02), primeira migration e seed de demonstração.
-- Frontend com shell (sidebar, topbar, tema claro/escuro), páginas de auth e placeholders dos módulos.
-- `packages/shared`: dinheiro em centavos, datas civis, ciclos de fatura, parcelamento, `deltaFor` e contratos Zod — 50 testes.
+- Schema Prisma completo (12 invariantes do doc 02), primeira migration e seed de demonstração com 12 meses.
+- Contas, categorias, lançamentos (filtros, busca, paginação por cursor, drawer e atalho `N`), transferências, cartões, faturas e parcelamentos.
+- Recorrências com materialização idempotente, pausar/retomar e projeção no painel.
+- Dashboard com 8 indicadores, 4 gráficos (Recharts), período global na URL (`?period=`), filtros de conta/categoria/tipo, skeletons e cache de 60 s.
+- Frontend com shell (sidebar, topbar com seletor de período, tema claro/escuro) e páginas de auth.
+- `packages/shared`: dinheiro em centavos, datas civis, ciclos de fatura, parcelamento, recorrência, período global, `deltaFor`, `percentDelta` e contratos Zod — 68 testes.
 - CI: lint, typecheck, testes, build do frontend e migration + seed contra PostgreSQL 16.
 
 ## Documentação
@@ -51,7 +54,7 @@ Abra http://localhost:5173 e entre com:
 - **E-mail:** `demo@finace.app`
 - **Senha:** `finace@2026`
 
-O seed cria um workspace com contas, cartão, três meses de lançamentos, parcelamentos, faturas, orçamento e meta. Ele é **resetável e destrutivo para o workspace demo** — nunca rode em produção.
+O seed cria um workspace com contas, cartão, doze meses de lançamentos, parcelamentos, faturas, orçamentos mensais e meta. Ele é **resetável e destrutivo para o workspace demo** — nunca rode em produção.
 
 ## Scripts
 
