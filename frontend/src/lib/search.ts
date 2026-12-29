@@ -60,6 +60,8 @@ export interface TransactionsSearch extends DashboardSearch {
   to?: string;
   status?: TxStatusDerived;
   q?: string;
+  /** `1` abre o formulário de novo lançamento ao chegar na página. */
+  novo?: string;
 }
 
 export interface SpreadsheetSearch extends TransactionsSearch {
@@ -88,6 +90,7 @@ export function validateTransactionsSearch(search: Record<string, unknown>): Tra
     type: type(search.type),
     status: status(search.status),
     q: text(search.q),
+    novo: text(search.novo) === '1' ? '1' : undefined,
   };
 }
 

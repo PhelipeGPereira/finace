@@ -10,7 +10,8 @@ import { useMe } from '@/features/auth/hooks';
 import { DashboardCharts, DashboardChartsSkeleton } from '@/features/dashboard/dashboard-charts';
 import { DashboardFilters } from '@/features/dashboard/dashboard-filters';
 import { DashboardKpis } from '@/features/dashboard/dashboard-kpis';
-import { dashboardQueryOptions } from '@/features/finance/queries';
+import { StartHereChecklist } from '@/features/dashboard/start-here';
+import { anyTransactionsQueryOptions, dashboardQueryOptions } from '@/features/finance/queries';
 import { useGlobalPeriod } from '@/features/period/use-global-period';
 import type { DashboardSearch } from '@/lib/search';
 
@@ -32,7 +33,10 @@ export function DashboardPage() {
   };
 
   const dashboard = useQuery(dashboardQueryOptions(query));
+  const transactionsCheck = useQuery(anyTransactionsQueryOptions());
   const firstName = me?.user.name.split(/\s+/)[0] ?? 'você';
+
+  const showStartHere = transactionsCheck.isSuccess && transactionsCheck.data.items.length === 0;
 
   return (
     <div className="space-y-5">
@@ -41,46 +45,62 @@ export function DashboardPage() {
         description={`${me?.workspace.name ?? 'Seu espaço'} · ${capitalize(periodLabel(period))}`}
       />
 
-      <DashboardFilters
-        search={search}
-        onChange={(patch) =>
-          updateSearch({
-            accountId: 'accountId' in patch ? patch.accountId : search.accountId,
-            categoryId: 'categoryId' in patch ? patch.categoryId : search.categoryId,
-            type: 'type' in patch ? patch.type : search.type,
-          })
-        }
-      />
-
-      {dashboard.isError ? (
-        <Card>
-          <EmptyState
-            icon={RefreshCw}
-            title="Não foi possível carregar o painel"
-            description="Verifique a conexão com a API e tente novamente. Seus lançamentos continuam salvos."
-            action={
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={dashboard.isFetching}
-                onClick={() => void dashboard.refetch()}
-              >
-                <RefreshCw aria-hidden />
-                Tentar novamente
-              </Button>
-            }
-          />
-        </Card>
-      ) : dashboard.isPending || !dashboard.data ? (
+      {transactionsCheck.isPending ? (
         <div className="space-y-4" aria-busy="true">
           <DashboardKpis data={undefined} isPending period={period} query={query} />
           <DashboardChartsSkeleton />
         </div>
+      ) : showStartHere ? (
+        <StartHereChecklist />
       ) : (
-        <div className="space-y-4">
-          <DashboardKpis data={dashboard.data} isPending={false} period={period} query={query} />
-          <DashboardCharts data={dashboard.data} query={query} />
-        </div>
+        <>
+          <DashboardFilters
+            search={search}
+            onChange={(patch) =>
+              updateSearch({
+                accountId: 'accountId' in patch ? patch.accountId : search.accountId,
+                categoryId: 'categoryId' in patch ? patch.categoryId : search.categoryId,
+                type: 'type' in patch ? patch.type : search.type,
+              })
+            }
+          />
+
+          {dashboard.isError ? (
+            <Card>
+              <EmptyState
+                icon={RefreshCw}
+                title="Não foi possível carregar o painel"
+                description="Verifique a conexão com a API e tente novamente. Seus lançamentos continuam salvos."
+                action={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={dashboard.isFetching}
+                    onClick={() => void dashboard.refetch()}
+                  >
+                    <RefreshCw aria-hidden />
+                    Tentar novamente
+                  </Button>
+                }
+              />
+            </Card>
+          ) : dashboard.isPending || !dashboard.data ? (
+            <div className="space-y-4" aria-busy="true">
+              <DashboardKpis data={undefined} isPending period={period} query={query} />
+              <DashboardChartsSkeleton />
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <DashboardKpis
+                data={dashboard.data}
+                isPending={false}
+                period={period}
+                query={query}
+              />
+              <DashboardCharts data={dashboard.data} query={query} />
+            </div>
+          )}
+        </>
       )}
     </div>
   );

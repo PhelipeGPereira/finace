@@ -292,6 +292,18 @@ export function TransactionsPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [drawerOpen]);
 
+  // Atalho vindo de links com `?novo=1` (ex.: checklist do primeiro uso).
+  const openNewFromUrl = urlSearch.novo === '1';
+  useEffect(() => {
+    if (!openNewFromUrl) return;
+    if (accounts.isPending) return;
+    if (activeAccounts.length > 0) {
+      setEditing(null);
+      setDrawerOpen(true);
+    }
+    updateSearch({ novo: undefined });
+  }, [openNewFromUrl, accounts.isPending, activeAccounts.length, updateSearch]);
+
   function openCreate(): void {
     setEditing(null);
     setDrawerOpen(true);

@@ -48,6 +48,31 @@ export function accountsQueryOptions(includeArchived = false) {
   });
 }
 
+export function cardsQueryOptions() {
+  return queryOptions({
+    queryKey: ['cards'],
+    queryFn: api.cards.list,
+    staleTime: 15_000,
+  });
+}
+
+export function recurringQueryOptions() {
+  return queryOptions({
+    queryKey: ['recurring'],
+    queryFn: api.recurring.list,
+    staleTime: 15_000,
+  });
+}
+
+/** Verifica se o espaço já tem algum lançamento (para o primeiro uso). */
+export function anyTransactionsQueryOptions() {
+  return queryOptions({
+    queryKey: ['transactions', 'any'],
+    queryFn: () => api.transactions.list({ limit: 1 }),
+    staleTime: 15_000,
+  });
+}
+
 export function categoriesQueryOptions(
   query: { kind?: CategoryKind; includeArchived?: boolean } = {},
 ) {
