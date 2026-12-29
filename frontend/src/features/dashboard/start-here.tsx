@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { useMe } from '@/features/auth/hooks';
 import { AccountDialog } from '@/features/accounts/account-dialog';
 import {
   accountsQueryOptions,
@@ -29,9 +30,11 @@ interface StepProps {
   done: boolean;
   optional?: boolean;
   action: ReactNode;
+  hidden?: boolean;
 }
 
-function Step({ icon: Icon, title, description, done, optional, action }: StepProps) {
+function Step({ icon: Icon, title, description, done, optional, action, hidden }: StepProps) {
+  if (hidden) return null;
   return (
     <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-3">
@@ -58,13 +61,34 @@ function Step({ icon: Icon, title, description, done, optional, action }: StepPr
   );
 }
 
+// A chave inclui o espaço: dispensar em um não esconde em outro.
+function readDismissed(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
 const ACTION_CLASS = cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'w-full sm:w-auto');
 
 /**
- * Primeiro uso: aparece no lugar do painel enquanto o espaço ainda não tem
- * nenhum lançamento. Cada passo é marcado pelos dados reais, não por estado local.
+ * Primeiro uso: sem lançamentos, ocupa o lugar do painel. Depois do primeiro,
+ * fica acima dele (`compact`) só com o que falta, até concluir ou dispensar.
+ * Cada passo é marcado pelos dados reais; só a dispensa fica no navegador.
  */
-export function StartHereChecklist() {
+export function StartHereChecklist({ compact = false }: { compact?: boolean }) {
+  const { data: me } = useMe();
+  const dismissKey = `finace:start-here:${me?.workspace.id ?? ''}`;
+  const [dismissed, setDismissed] = useState(() => readDismissed(dismissKey));
+  function dismiss(): void {
+    setDismissed(true);
+    try {
+      localStorage.setItem(dismissKey, '1');
+    } catch {
+      // Sem armazenamento, some só até recarregar.
+    }
+  }
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
   const accounts = useQuery(accountsQueryOptions(false));
   const cards = useQuery(cardsQueryOptions());
@@ -76,14 +100,25 @@ export function StartHereChecklist() {
   const hasCard = (cards.data?.length ?? 0) > 0;
   const hasRecurring = (recurring.data?.length ?? 0) > 0;
 
+  // No modo compacto, nada aparece antes de saber o que falta.
+  if (compact && (dismissed || loading || (hasAccount && hasCard && hasRecurring))) return null;
+
   return (
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Comece por aqui</CardTitle>
+          <div className="flex items-center justify-between gap-3">
+            <CardTitle>{compact ? 'Falta pouco' : 'Comece por aqui'}</CardTitle>
+            {compact && (
+              <Button variant="ghost" size="sm" onClick={dismiss}>
+                Dispensar
+              </Button>
+            )}
+          </div>
           <CardDescription>
-            Cadastre onde seu dinheiro fica e registre o primeiro lançamento. Cada passo é marcado
-            sozinho conforme você usa o app.
+            {compact
+              ? 'Estes passos ainda podem ajudar. Faça os que fizerem sentido para você.'
+              : 'Cadastre onde seu dinheiro fica e registre o primeiro lançamento. Cada passo é marcado sozinho conforme você usa o app.'}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -102,6 +137,7 @@ export function StartHereChecklist() {
           ) : (
             <ol className="divide-y" aria-label="Passos para começar">
               <Step
+                hidden={compact && hasAccount}
                 icon={Wallet}
                 title="Crie sua primeira conta"
                 description="Conta do banco, carteira ou dinheiro. É onde o dinheiro fica guardado."
@@ -125,6 +161,7 @@ export function StartHereChecklist() {
               />
 
               <Step
+                hidden={compact}
                 icon={ArrowLeftRight}
                 title="Registre seu primeiro lançamento"
                 description="Uma compra, um salário ou uma transferência. O painel aparece assim que você salvar o primeiro."
@@ -152,6 +189,7 @@ export function StartHereChecklist() {
               />
 
               <Step
+                hidden={compact && hasCard}
                 icon={CreditCard}
                 title="Adicione um cartão de crédito"
                 description="As compras entram na fatura e o limite é descontado automaticamente."
@@ -165,6 +203,7 @@ export function StartHereChecklist() {
               />
 
               <Step
+                hidden={compact && hasRecurring}
                 icon={Repeat}
                 title="Cadastre uma recorrência"
                 description="Aluguel, assinatura ou salário: cadastre uma vez e o app lança sozinho."

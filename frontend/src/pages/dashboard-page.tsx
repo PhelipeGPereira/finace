@@ -54,6 +54,8 @@ export function DashboardPage() {
         <StartHereChecklist />
       ) : (
         <>
+          <StartHereChecklist compact />
+
           <DashboardFilters
             search={search}
             onChange={(patch) =>
