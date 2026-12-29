@@ -20,7 +20,10 @@ const FIELD = 'h-9 w-full rounded-md border bg-surface px-3 text-sm text-fg';
 export function RecurringPage() {
   const queryClient = useQueryClient();
   const rules = useQuery({ queryKey: ['recurring'], queryFn: api.recurring.list });
-  const accounts = useQuery({ queryKey: ['accounts', 'payers'], queryFn: () => api.accounts.list() });
+  const accounts = useQuery({
+    queryKey: ['accounts', 'payers'],
+    queryFn: () => api.accounts.list(),
+  });
   const categories = useQuery({
     queryKey: ['categories', 'recurring'],
     queryFn: () => api.categories.list(),
@@ -63,71 +66,93 @@ export function RecurringPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Recorrências" description="Contas fixas, como aluguel, assinatura e salário. Cadastre uma vez e o app lança sozinho." />
+      <PageHeader
+        title="Recorrências"
+        description="Contas fixas, como aluguel, assinatura e salário. Cadastre uma vez e o app lança sozinho."
+      />
 
       <form onSubmit={submit} className="grid items-end gap-3 sm:grid-cols-3">
-        <select
-          aria-label="Tipo"
-          className={FIELD}
-          value={form.type}
-          onChange={(e) =>
-            setForm({ ...form, type: e.target.value as 'EXPENSE' | 'INCOME', categoryId: '' })
-          }
-        >
-          <option value="EXPENSE">Despesa</option>
-          <option value="INCOME">Receita</option>
-        </select>
-        <Input
-          placeholder="Descrição"
-          value={form.description}
-          onChange={(e) => setForm({ ...form, description: e.target.value })}
-        />
-        <MoneyInput
-          value={form.amountCents}
-          onChange={(amountCents) => setForm((f) => ({ ...f, amountCents }))}
-        />
-        <select
-          aria-label="Conta"
-          className={FIELD}
-          value={form.accountId}
-          onChange={(e) => setForm({ ...form, accountId: e.target.value })}
-        >
-          <option value="">Conta ou cartão</option>
-          {accounts.data?.items
-            .filter((a) => !a.archived)
-            .map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
+        <label className="text-xs text-fg-muted">
+          É gasto ou ganho?
+          <select
+            aria-label="Tipo"
+            className={FIELD}
+            value={form.type}
+            onChange={(e) =>
+              setForm({ ...form, type: e.target.value as 'EXPENSE' | 'INCOME', categoryId: '' })
+            }
+          >
+            <option value="EXPENSE">Despesa</option>
+            <option value="INCOME">Receita</option>
+          </select>
+        </label>
+        <label className="text-xs text-fg-muted">
+          O que é?
+          <Input
+            placeholder="Ex.: Aluguel, Netflix, Salário"
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+          />
+        </label>
+        <label className="text-xs text-fg-muted">
+          Valor
+          <MoneyInput
+            value={form.amountCents}
+            onChange={(amountCents) => setForm((f) => ({ ...f, amountCents }))}
+          />
+        </label>
+        <label className="text-xs text-fg-muted">
+          De qual conta ou cartão?
+          <select
+            aria-label="Conta"
+            className={FIELD}
+            value={form.accountId}
+            onChange={(e) => setForm({ ...form, accountId: e.target.value })}
+          >
+            <option value="">Conta ou cartão</option>
+            {accounts.data?.items
+              .filter((a) => !a.archived)
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+          </select>
+          <span className="block">Onde o valor sai ou entra.</span>
+        </label>
+        <label className="text-xs text-fg-muted">
+          Categoria (opcional)
+          <select
+            aria-label="Categoria"
+            className={FIELD}
+            value={form.categoryId}
+            onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+          >
+            <option value="">Sem categoria</option>
+            {categoriesForKind(categories.data?.items ?? [], form.type).map(({ category }) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
               </option>
             ))}
-        </select>
-        <select
-          aria-label="Categoria"
-          className={FIELD}
-          value={form.categoryId}
-          onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
-        >
-          <option value="">Sem categoria</option>
-          {categoriesForKind(categories.data?.items ?? [], form.type).map(({ category }) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Frequência"
-          className={FIELD}
-          value={form.frequency}
-          onChange={(e) =>
-            setForm({ ...form, frequency: e.target.value as (typeof FREQUENCIES)[number] })
-          }
-        >
-          {FREQUENCIES.map((f) => (
-            <option key={f} value={f}>
-              {FREQUENCY_LABELS[f]}
-            </option>
-          ))}
-        </select>
+          </select>
+        </label>
+        <label className="text-xs text-fg-muted">
+          Repete quando?
+          <select
+            aria-label="Frequência"
+            className={FIELD}
+            value={form.frequency}
+            onChange={(e) =>
+              setForm({ ...form, frequency: e.target.value as (typeof FREQUENCIES)[number] })
+            }
+          >
+            {FREQUENCIES.map((f) => (
+              <option key={f} value={f}>
+                {FREQUENCY_LABELS[f]}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="text-xs text-fg-muted">
           Primeira data
           <Input
@@ -135,6 +160,7 @@ export function RecurringPage() {
             value={form.startDate}
             onChange={(e) => setForm({ ...form, startDate: e.target.value })}
           />
+          <span className="block">Datas passadas são lançadas de uma vez.</span>
         </label>
         <label className="flex h-9 items-center gap-2 text-[13px] text-fg-muted">
           <input
@@ -142,12 +168,17 @@ export function RecurringPage() {
             checked={form.autoPost}
             onChange={(e) => setForm({ ...form, autoPost: e.target.checked })}
           />
-          Já lançar como pago
+          Já marcar como pago
         </label>
         <Button type="submit" loading={create.isPending}>
           Adicionar
         </Button>
       </form>
+      <p className="text-xs text-fg-muted">
+        Com “Já marcar como pago”, cada lançamento nasce pago, útil para débito automático. Sem a
+        opção, ele fica a pagar até você confirmar. “Pausar” interrompe os próximos lançamentos; ao
+        retomar, o período pausado não é lançado.
+      </p>
       {error && <p className="text-[13px] text-danger">{error}</p>}
 
       {rules.isError && <p className="text-danger">Não foi possível carregar.</p>}

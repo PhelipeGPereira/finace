@@ -70,15 +70,22 @@ export function CardsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Cartões" description="Cada compra entra em uma fatura. Pagar a fatura só move o dinheiro da conta: não conta como um novo gasto." />
+      <PageHeader
+        title="Cartões"
+        description="Cada compra entra em uma fatura. Pagar a fatura só move o dinheiro da conta: não conta como um novo gasto."
+      />
 
       <form onSubmit={submit} className="grid items-end gap-3 sm:grid-cols-5">
         <label className="text-xs text-fg-muted">
-          Nome
-          <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          Nome do cartão
+          <Input
+            placeholder="Ex.: Nubank"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+          />
         </label>
         <label className="text-xs text-fg-muted">
-          Limite
+          Limite total
           <MoneyInput
             value={form.limitCents}
             onChange={(limitCents) => setForm((f) => ({ ...f, limitCents }))}
@@ -89,6 +96,7 @@ export function CardsPage() {
             {key === 'closingDay' ? 'Dia do fechamento' : 'Dia do vencimento'}
             <Input
               inputMode="numeric"
+              placeholder={key === 'closingDay' ? 'Ex.: 25' : 'Ex.: 5'}
               value={form[key]}
               onChange={(e) => setForm({ ...form, [key]: e.target.value })}
             />
@@ -103,6 +111,10 @@ export function CardsPage() {
           </Button>
         )}
       </form>
+      <p className="text-xs text-fg-muted">
+        Fechamento é o último dia para uma compra entrar na fatura atual. Vencimento é o dia de
+        pagar essa fatura. Os dois aparecem no app ou na fatura do seu banco.
+      </p>
       {error && <p className="text-[13px] text-danger">{error}</p>}
 
       {cards.isPending && <p className="text-fg-muted">Carregando…</p>}
@@ -172,7 +184,10 @@ const STATUS = {
 
 function Invoices({ cardId, cardAccountId }: { cardId: string; cardAccountId: string }) {
   const queryClient = useQueryClient();
-  const accounts = useQuery({ queryKey: ['accounts', 'payers'], queryFn: () => api.accounts.list() });
+  const accounts = useQuery({
+    queryKey: ['accounts', 'payers'],
+    queryFn: () => api.accounts.list(),
+  });
   const payers = accounts.data?.items.filter((a) => a.type !== 'CREDIT_CARD' && !a.archived) ?? [];
   const [accountId, setAccountId] = useState('');
   // Pagar é criar uma transferência: não é despesa e o limite volta sozinho.
@@ -229,8 +244,8 @@ function Invoices({ cardId, cardAccountId }: { cardId: string; cardAccountId: st
               Fatura {br(invoice.referenceMonth).slice(3)} · {formatCents(invoice.totalCents)}
             </p>
             <p className="text-xs text-fg-muted">
-              {STATUS[invoice.status]} · pago {formatCents(invoice.paidCents)} · fecha {br(invoice.closingDate)} ·
-              vence {br(invoice.dueDate)}
+              {STATUS[invoice.status]} · pago {formatCents(invoice.paidCents)} · fecha{' '}
+              {br(invoice.closingDate)} · vence {br(invoice.dueDate)}
             </p>
             {invoice === next && (
               <Button
