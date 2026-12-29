@@ -119,7 +119,20 @@ export function CardsPage() {
 
       {cards.isPending && <p className="text-fg-muted">Carregando…</p>}
       {cards.isError && <p className="text-danger">Não foi possível carregar os cartões.</p>}
-      {cards.data?.length === 0 && <p className="text-fg-muted">Nenhum cartão cadastrado.</p>}
+      {cards.data?.length === 0 && (
+        <div className="space-y-2 rounded-lg border border-dashed p-4 text-sm text-fg-muted">
+          <p>
+            Nenhum cartão ainda. Exemplo: “Nubank”, limite de R$ 3.000, fecha dia 25, vence dia 5.
+          </p>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => document.querySelector<HTMLInputElement>('form input')?.focus()}
+          >
+            Preencher meu cartão
+          </Button>
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {cards.data?.map((card) => (
           <Card key={card.id}>
@@ -214,7 +227,12 @@ function Invoices({ cardId, cardAccountId }: { cardId: string; cardAccountId: st
 
   if (invoices.isPending) return <p className="text-fg-muted">Carregando faturas…</p>;
   if (invoices.isError) return <p className="text-danger">Não foi possível carregar as faturas.</p>;
-  if (invoices.data.length === 0) return <p className="text-fg-muted">Nenhuma compra ainda.</p>;
+  if (invoices.data.length === 0)
+    return (
+      <p className="text-fg-muted">
+        Nenhuma compra ainda. Registre em Lançamentos uma despesa usando este cartão.
+      </p>
+    );
 
   // Só a mais antiga em aberto recebe o botão: é nela que o pagamento entra.
   const next = [...invoices.data].reverse().find((i) => i.status !== 'PAID');

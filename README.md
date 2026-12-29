@@ -13,7 +13,8 @@ Aplicação de gestão financeira pessoal: lançamentos, contas, cartões e fatu
 - Schema Prisma completo (12 invariantes do doc 02), primeira migration e seed de demonstração com 12 meses.
 - Contas, categorias, lançamentos (filtros, busca, paginação por cursor, drawer e atalho `N`), transferências, cartões, faturas e parcelamentos.
 - Recorrências com materialização idempotente, pausar/retomar e projeção no painel.
-- Dashboard com 8 indicadores, 4 gráficos (Recharts), período global na URL (`?period=`), filtros de conta/categoria/tipo, skeletons e cache de 60 s.
+- Primeiro uso guiado (“Comece por aqui”) e textos de ajuda nas telas principais.
+- Dashboard com 4 indicadores principais e outros 4 em “Ver mais”, 4 gráficos (Recharts), período global na URL (`?period=`), filtros de conta/categoria/tipo, skeletons e cache de 60 s.
 - Planilha virtualizada (TanStack Table + Virtual) com 5.000 linhas no seed, colunas Data/Descrição fixas, cabeçalho e rodapé de totais fixos, edição na célula com debounce e undo, validação inline, navegação completa por teclado, copiar/colar em bloco, ordenação, busca rápida, filtros, seleção em intervalo, edição/exclusão em lote com desfazer, colunas redimensionáveis/ocultáveis persistidas por workspace e visão em lista no mobile.
 - Exportação CSV/XLSX em streaming no servidor (mesma consulta e mesmos totais do rodapé — invariante I9), com 50 mil linhas em memória constante.
 - Frontend com shell (sidebar, topbar com seletor de período, tema claro/escuro) e páginas de auth.

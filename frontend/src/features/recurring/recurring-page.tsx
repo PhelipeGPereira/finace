@@ -182,7 +182,18 @@ export function RecurringPage() {
       {error && <p className="text-[13px] text-danger">{error}</p>}
 
       {rules.isError && <p className="text-danger">Não foi possível carregar.</p>}
-      {rules.data?.length === 0 && <p className="text-fg-muted">Nenhuma recorrência.</p>}
+      {rules.data?.length === 0 && (
+        <div className="space-y-2 rounded-lg border border-dashed p-4 text-sm text-fg-muted">
+          <p>Nenhuma conta fixa ainda. Exemplo: “Aluguel”, R$ 1.200, repete todo mês.</p>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => document.querySelector<HTMLSelectElement>('form select')?.focus()}
+          >
+            Cadastrar a primeira
+          </Button>
+        </div>
+      )}
       <ul className="divide-y rounded-lg border">
         {rules.data?.map((rule) => (
           <li key={rule.id} className="flex items-center justify-between gap-3 px-4 py-3">
