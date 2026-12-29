@@ -429,6 +429,10 @@ export function TransactionDrawer({
                 max={60}
                 {...register('installments', { valueAsNumber: true })}
               />
+              <p className="text-xs text-fg-muted">
+                Deixe 1 para compra à vista. O valor acima é o total: o app divide uma parcela por
+                fatura.
+              </p>
               {errors.installments && (
                 <p className="text-xs text-danger">{errors.installments.message}</p>
               )}
@@ -441,6 +445,9 @@ export function TransactionDrawer({
             <Checkbox {...register('paid')} />
             {paidLabel(type)}
           </label>
+          <p className="text-xs text-fg-muted">
+            Marque se o dinheiro já saiu ou entrou. Desmarcado, fica como pendente.
+          </p>
 
           {type !== 'TRANSFER' && (
             <div className="space-y-1.5">
@@ -452,7 +459,7 @@ export function TransactionDrawer({
                 {...register('dueDate')}
               />
               <p className="text-xs text-fg-muted">
-                Opcional. Sem vencimento, a data do lançamento vale como prazo.
+                Opcional. É o último dia para pagar ou receber. Em branco, vale a data do lançamento.
               </p>
               {errors.dueDate && <p className="text-xs text-danger">{errors.dueDate.message}</p>}
             </div>
@@ -526,6 +533,9 @@ export function TransactionDrawer({
                   </option>
                 ))}
               </Select>
+              <p className="text-xs text-fg-muted">
+                Só para você se organizar: quem muda o saldo é a conta escolhida.
+              </p>
             </div>
           </div>
         )}
