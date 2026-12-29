@@ -1,3 +1,6 @@
+import { Link } from '@tanstack/react-router';
+import { formatCents } from '@finace/shared';
+import { TransactionDrawer } from '@/features/transactions/transaction-drawer';
 import { useQuery } from '@tanstack/react-query';
 import {
   Archive,
@@ -23,7 +26,11 @@ import { MoneyText } from '@/components/ui/money-text';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AccountAvatar } from '@/features/finance/account-avatar';
 import { useArchiveAccount } from '@/features/finance/hooks';
-import { accountsQueryOptions } from '@/features/finance/queries';
+import {
+  accountsQueryOptions,
+  categoriesQueryOptions,
+  tagsQueryOptions,
+} from '@/features/finance/queries';
 import { cn } from '@/lib/cn';
 import { AccountDialog } from './account-dialog';
 import { StatementDrawer } from './statement-drawer';
@@ -32,7 +39,11 @@ function AccountCard({
   account,
   onEdit,
   onStatement,
+  onRecord,
+  canTransfer,
 }: {
+  onRecord: (type: 'EXPENSE' | 'INCOME' | 'TRANSFER') => void;
+  canTransfer: boolean;
   account: AccountDto;
   onEdit: () => void;
   onStatement: () => void;
@@ -75,28 +86,6 @@ function AccountCard({
             {account.institution ? ` · ${account.institution}` : ''}
           </p>
         </div>
-
-        <div className="flex shrink-0 items-center">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            aria-label={`Editar ${account.name}`}
-            onClick={onEdit}
-          >
-            <Pencil aria-hidden />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            aria-label={account.archived ? `Restaurar ${account.name}` : `Arquivar ${account.name}`}
-            loading={archive.isPending}
-            onClick={() => void toggleArchived()}
-          >
-            {account.archived ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
-          </Button>
-        </div>
       </div>
 
       <div className="mt-3 flex items-end justify-between gap-3">
@@ -113,6 +102,42 @@ function AccountCard({
           Extrato
         </Button>
       </div>
+
+      {!account.archived && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => onRecord('EXPENSE')}>
+            Anotar gasto
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => onRecord('INCOME')}>
+            Recebi
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={!canTransfer}
+            title={canTransfer ? undefined : 'Crie outra conta para transferir.'}
+            onClick={() => onRecord('TRANSFER')}
+          >
+            Transferir
+          </Button>
+        </div>
+      )}
+
+      <div className="mt-2 flex justify-end gap-1">
+        <Button variant="ghost" size="sm" onClick={onEdit}>
+          <Pencil aria-hidden />
+          Editar
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          loading={archive.isPending}
+          onClick={() => void toggleArchived()}
+        >
+          {account.archived ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
+          {account.archived ? 'Restaurar' : 'Arquivar'}
+        </Button>
+      </div>
     </Card>
   );
 }
@@ -123,7 +148,9 @@ function AccountGroup({
   emptyLabel,
   onEdit,
   onStatement,
+  onRecord,
 }: {
+  onRecord: (account: AccountDto, type: 'EXPENSE' | 'INCOME' | 'TRANSFER') => void;
   title: string;
   accounts: AccountDto[];
   emptyLabel: string;
@@ -145,6 +172,8 @@ function AccountGroup({
               account={account}
               onEdit={() => onEdit(account)}
               onStatement={() => onStatement(account)}
+              onRecord={(type) => onRecord(account, type)}
+              canTransfer={accounts.filter((item) => !item.archived).length > 1}
             />
           ))}
         </div>
@@ -160,6 +189,13 @@ export function AccountsPage() {
   const [statementFor, setStatementFor] = useState<AccountDto | null>(null);
 
   const accounts = useQuery(accountsQueryOptions(includeArchived));
+  const categories = useQuery(categoriesQueryOptions({ includeArchived: true }));
+  const tags = useQuery(tagsQueryOptions());
+  const [preset, setPreset] = useState<{
+    type: 'EXPENSE' | 'INCOME' | 'TRANSFER';
+    accountId: string;
+  }>();
+  const [recording, setRecording] = useState(false);
 
   function openCreate(): void {
     setEditing(null);
@@ -172,10 +208,12 @@ export function AccountsPage() {
   }
 
   const items = accounts.data?.items ?? [];
-  const totals = accounts.data?.totals;
   const regular = items.filter((account) => account.type !== 'CREDIT_CARD');
-  const cards = items.filter((account) => account.type === 'CREDIT_CARD');
-  const hasAny = items.length > 0;
+  const hasAny = regular.length > 0;
+  const active = items.filter((account) => !account.archived);
+  const sum = (list: AccountDto[]) => list.reduce((total, a) => total + a.balanceCents, 0);
+  const balanceCents = sum(active.filter((a) => a.type !== 'CREDIT_CARD'));
+  const cardDebtCents = -sum(active.filter((a) => a.type === 'CREDIT_CARD'));
 
   return (
     <div className="space-y-6">
@@ -199,25 +237,16 @@ export function AccountsPage() {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <KpiCard
-          label="Contas menos cartões"
-          valueCents={totals?.netCents}
-          hint="O que há nas contas, descontando o que se deve no cartão."
-        />
-        <KpiCard
-          label="Disponível"
-          valueCents={totals?.assetsCents}
-          tone="income"
-          hint="Soma dos saldos positivos."
-        />
-        <KpiCard
-          label="Dívidas"
-          valueCents={totals ? -totals.liabilitiesCents : undefined}
-          tone={totals && totals.liabilitiesCents > 0 ? 'expense' : 'muted'}
-          hint="Cartões e contas com saldo negativo."
-        />
-      </div>
+      <KpiCard
+        label="Você tem nas contas"
+        valueCents={accounts.data ? balanceCents : undefined}
+        tone={balanceCents < 0 ? 'expense' : 'neutral'}
+        hint={
+          cardDebtCents > 0
+            ? `Você ainda deve ${formatCents(cardDebtCents)} no cartão.`
+            : 'Soma de todas as contas ativas.'
+        }
+      />
 
       {accounts.isPending ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -259,14 +288,17 @@ export function AccountsPage() {
             emptyLabel="Nenhuma conta ativa. Crie uma conta corrente, poupança ou carteira."
             onEdit={openEdit}
             onStatement={setStatementFor}
+            onRecord={(account, type) => {
+              setPreset({ type, accountId: account.id });
+              setRecording(true);
+            }}
           />
-          <AccountGroup
-            title="Cartões de crédito"
-            accounts={cards}
-            emptyLabel="Nenhum cartão. Cadastre na tela Cartões."
-            onEdit={openEdit}
-            onStatement={setStatementFor}
-          />
+          <p className="text-[13px] text-fg-muted">
+            Procurando seus cartões?{' '}
+            <Link to="/cartoes" className="text-fg underline">
+              Abrir Cartões
+            </Link>
+          </p>
           <p className="text-xs text-fg-muted">
             O saldo muda quando você registra algo em Lançamentos. Para passar dinheiro de uma conta
             a outra, use uma transferência.
@@ -275,6 +307,15 @@ export function AccountsPage() {
       )}
 
       <AccountDialog open={dialogOpen} onOpenChange={setDialogOpen} account={editing} />
+      <TransactionDrawer
+        open={recording}
+        onOpenChange={setRecording}
+        transaction={null}
+        accounts={items}
+        categories={categories.data?.items ?? []}
+        tagSuggestions={(tags.data ?? []).map((tag) => tag.name)}
+        preset={preset}
+      />
       <StatementDrawer
         account={statementFor}
         open={Boolean(statementFor)}

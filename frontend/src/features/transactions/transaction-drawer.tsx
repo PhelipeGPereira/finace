@@ -111,6 +111,7 @@ export function TransactionDrawer({
   accounts,
   categories,
   tagSuggestions,
+  preset,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -118,6 +119,8 @@ export function TransactionDrawer({
   accounts: AccountDto[];
   categories: CategoryDto[];
   tagSuggestions: string[];
+  /** Tipo e conta já escolhidos, para atalhos que abrem um lançamento novo. */
+  preset?: { type: TxType; accountId: string };
 }) {
   const editing = Boolean(transaction);
   const create = useCreateTransaction();
@@ -140,10 +143,10 @@ export function TransactionDrawer({
 
   // Reinicia só ao abrir ou trocar de lançamento. Depender de `accounts`
   // faria um refetch em segundo plano apagar o que está sendo digitado.
-  const formKey = `${open}:${transaction?.id ?? 'new'}`;
+  const formKey = `${open}:${transaction?.id ?? 'new'}:${preset?.type}:${preset?.accountId}`;
   useEffect(() => {
     if (!open) return;
-    reset(defaultsFor(transaction, accounts));
+    reset({ ...defaultsFor(transaction, accounts), ...preset });
     idempotencyKey.current = transaction ? null : crypto.randomUUID();
   }, [formKey, reset]);
 
@@ -459,7 +462,8 @@ export function TransactionDrawer({
                 {...register('dueDate')}
               />
               <p className="text-xs text-fg-muted">
-                Opcional. É o último dia para pagar ou receber. Em branco, vale a data do lançamento.
+                Opcional. É o último dia para pagar ou receber. Em branco, vale a data do
+                lançamento.
               </p>
               {errors.dueDate && <p className="text-xs text-danger">{errors.dueDate.message}</p>}
             </div>
