@@ -365,6 +365,12 @@ export type CreateCardInput = z.infer<typeof createCardSchema>;
 export const updateCardSchema = createCardSchema.partial();
 export type UpdateCardInput = z.infer<typeof updateCardSchema>;
 
+export const updateRecurringRuleSchema = z.object({
+  description: z.string().trim().min(1).max(120),
+  amountCents: z.number().int().positive(),
+});
+export type UpdateRecurringRuleInput = z.infer<typeof updateRecurringRuleSchema>;
+
 export interface CardDto {
   id: string;
   accountId: string;

@@ -14,6 +14,12 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { MoneyInput } from '@/components/ui/money-input';
 import { api } from '@/lib/api';
+import {
+  accountsQueryOptions,
+  categoriesQueryOptions,
+  tagsQueryOptions,
+} from '@/features/finance/queries';
+import { TransactionDrawer } from '@/features/transactions/transaction-drawer';
 
 const EMPTY = { name: '', limitCents: 0, closingDay: '', dueDay: '' };
 
@@ -23,6 +29,11 @@ export function CardsPage() {
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<string>();
+  const [buyOn, setBuyOn] = useState('');
+  const [buying, setBuying] = useState(false);
+  const accounts = useQuery(accountsQueryOptions(false));
+  const categories = useQuery(categoriesQueryOptions({ includeArchived: true }));
+  const tags = useQuery(tagsQueryOptions());
   const [editing, setEditing] = useState<CardDto>();
   function stopEditing(): void {
     setEditing(undefined);
@@ -144,6 +155,15 @@ export function CardsPage() {
               <p className="text-xs text-fg-muted">
                 Fecha dia {card.closingDay} · vence dia {card.dueDay}
               </p>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setBuyOn(card.accountId);
+                  setBuying(true);
+                }}
+              >
+                Anotar compra
+              </Button>
               <Button variant="secondary" size="sm" onClick={() => setSelected(card.id)}>
                 Ver faturas
               </Button>
@@ -176,6 +196,18 @@ export function CardsPage() {
           </Card>
         ))}
       </div>
+      <TransactionDrawer
+        open={buying}
+        onOpenChange={(open) => {
+          setBuying(open);
+          if (!open) void queryClient.invalidateQueries();
+        }}
+        transaction={null}
+        accounts={accounts.data?.items ?? []}
+        categories={categories.data?.items ?? []}
+        tagSuggestions={(tags.data ?? []).map((tag) => tag.name)}
+        preset={{ type: 'EXPENSE', accountId: buyOn }}
+      />
       {cards.data
         ?.filter((card) => card.id === selected)
         .map((card) => (

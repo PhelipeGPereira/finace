@@ -54,6 +54,17 @@ export function RecurringPage() {
     onSuccess: done,
   });
 
+  const [edit, setEdit] = useState<{ id: string; description: string; amountCents: number }>();
+  const save = useMutation({
+    mutationFn: ({ id, ...input }: NonNullable<typeof edit>) => api.recurring.update(id, input),
+    onSuccess: () => {
+      setEdit(undefined);
+      void done();
+    },
+    onError: (e) => setError(e.message),
+  });
+  const remove = useMutation({ mutationFn: api.recurring.remove, onSuccess: done });
+
   function submit(event: FormEvent): void {
     event.preventDefault();
     const parsed = createRecurringRuleSchema.safeParse({
@@ -194,6 +205,33 @@ export function RecurringPage() {
           </Button>
         </div>
       )}
+      {edit && (
+        <div className="flex flex-wrap items-end gap-2 rounded-lg border p-3">
+          <label className="text-xs text-fg-muted">
+            Descrição
+            <Input
+              value={edit.description}
+              onChange={(e) => setEdit({ ...edit, description: e.target.value })}
+            />
+          </label>
+          <label className="text-xs text-fg-muted">
+            Novo valor
+            <MoneyInput
+              value={edit.amountCents}
+              onChange={(amountCents) => setEdit((v) => v && { ...v, amountCents })}
+            />
+          </label>
+          <Button size="sm" loading={save.isPending} onClick={() => save.mutate(edit)}>
+            Salvar
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setEdit(undefined)}>
+            Cancelar
+          </Button>
+          <p className="w-full text-xs text-fg-muted">
+            Vale para os próximos. O que já foi lançado não muda.
+          </p>
+        </div>
+      )}
       <ul className="divide-y rounded-lg border">
         {rules.data?.map((rule) => (
           <li key={rule.id} className="flex items-center justify-between gap-3 px-4 py-3">
@@ -201,10 +239,26 @@ export function RecurringPage() {
               {rule.description} · {formatCents(rule.amountCents)} ·{' '}
               {FREQUENCY_LABELS[rule.frequency]}
               {!rule.active && ' · pausada'}
+              {rule.nextDate && ` · próxima em ${rule.nextDate.split('-').reverse().join('/')}`}
             </span>
-            <Button variant="secondary" size="sm" onClick={() => toggle.mutate(rule)}>
-              {rule.active ? 'Pausar' : 'Retomar'}
-            </Button>
+            <span className="flex shrink-0 flex-wrap justify-end gap-1">
+              <Button variant="secondary" size="sm" onClick={() => toggle.mutate(rule)}>
+                {rule.active ? 'Pausar' : 'Retomar'}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setEdit(rule)}>
+                Editar
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  if (window.confirm(`Excluir “${rule.description}”? O histórico é mantido.`))
+                    remove.mutate(rule.id);
+                }}
+              >
+                Excluir
+              </Button>
+            </span>
           </li>
         ))}
       </ul>

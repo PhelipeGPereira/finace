@@ -1,8 +1,10 @@
-import { Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, Patch, Post } from '@nestjs/common';
 import {
   createRecurringRuleSchema,
   idParamSchema,
   type CreateRecurringRuleInput,
+  updateRecurringRuleSchema,
+  type UpdateRecurringRuleInput,
 } from '@finace/shared';
 import { CurrentAuth } from '../../core/auth/decorators';
 import type { AuthContext } from '../../core/auth/auth.types';
@@ -24,6 +26,20 @@ export class RecurringController {
     @ZBody(createRecurringRuleSchema) body: CreateRecurringRuleInput,
   ) {
     return this.recurring.create(auth, body);
+  }
+
+  @Patch(':id')
+  update(
+    @CurrentAuth() auth: AuthContext,
+    @ZParam(idParamSchema) params: { id: string },
+    @ZBody(updateRecurringRuleSchema) body: UpdateRecurringRuleInput,
+  ) {
+    return this.recurring.update(auth, params.id, body);
+  }
+
+  @Delete(':id')
+  remove(@CurrentAuth() auth: AuthContext, @ZParam(idParamSchema) params: { id: string }) {
+    return this.recurring.remove(auth, params.id);
   }
 
   @HttpCode(200)

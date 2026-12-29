@@ -13,6 +13,7 @@ import {
   todayCivil,
   toISO,
   type CreateRecurringRuleInput,
+  type UpdateRecurringRuleInput,
 } from '@finace/shared';
 import { PrismaService } from '../../core/prisma/prisma.module';
 import type { AuthContext } from '../../core/auth/auth.types';
@@ -44,7 +45,11 @@ export class RecurringService implements OnApplicationBootstrap, OnModuleDestroy
    */
   async materialize(workspaceId?: string): Promise<void> {
     const rules = await this.prisma.recurringRule.findMany({
-      where: { active: true, account: { archivedAt: null }, ...(workspaceId ? { workspaceId } : {}) },
+      where: {
+        active: true,
+        account: { archivedAt: null },
+        ...(workspaceId ? { workspaceId } : {}),
+      },
       include: { workspace: true },
     });
 
@@ -90,6 +95,7 @@ export class RecurringService implements OnApplicationBootstrap, OnModuleDestroy
       amountCents: Number(rule.amountCents),
       frequency: rule.frequency,
       active: rule.active,
+      nextDate: rule.active ? nextDate(rule, todayCivil(auth.workspaceTimezone)) : null,
     }));
   }
 
@@ -125,6 +131,32 @@ export class RecurringService implements OnApplicationBootstrap, OnModuleDestroy
     return { ok: true };
   }
 
+  /** Vale para os próximos lançamentos; os já criados ficam como estão. */
+  async update(auth: AuthContext, id: string, input: UpdateRecurringRuleInput) {
+    const { count } = await this.prisma.recurringRule.updateMany({
+      where: { id, workspaceId: auth.workspaceId },
+      data: { description: input.description, amountCents: BigInt(input.amountCents) },
+    });
+    if (!count) throw notFound();
+    return { ok: true as const };
+  }
+
+  /** Apaga a regra e mantém o histórico já lançado. */
+  async remove(auth: AuthContext, id: string) {
+    const rule = await this.prisma.recurringRule.findFirst({
+      where: { id, workspaceId: auth.workspaceId },
+    });
+    if (!rule) throw notFound();
+    await this.prisma.$transaction([
+      this.prisma.transaction.updateMany({
+        where: { recurringRuleId: id },
+        data: { recurringRuleId: null },
+      }),
+      this.prisma.recurringRule.delete({ where: { id } }),
+    ]);
+    return { ok: true as const };
+  }
+
   /** Retomar vale de hoje em diante: o período pausado não é lançado depois. */
   async setActive(auth: AuthContext, id: string, active: boolean): Promise<{ ok: true }> {
     const rule = await this.prisma.recurringRule.findFirst({
@@ -143,4 +175,18 @@ export class RecurringService implements OnApplicationBootstrap, OnModuleDestroy
     }
     return { ok: true };
   }
+}
+
+function notFound(): NotFoundException {
+  return new NotFoundException({ code: 'RULE_NOT_FOUND', title: 'Recorrência não encontrada' });
+}
+
+/** Primeira data ainda não lançada (depois de hoje ou de `nextRunAt`). */
+function nextDate(
+  rule: Parameters<typeof occurrencesBetween>[0] & { nextRunAt: Date },
+  today: Date,
+): string | null {
+  const from = rule.nextRunAt > today ? rule.nextRunAt : addDays(today, 1);
+  const [next] = occurrencesBetween(rule, from, addDays(from, 370));
+  return next ? toISO(next) : null;
 }

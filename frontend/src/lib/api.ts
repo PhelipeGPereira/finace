@@ -13,6 +13,7 @@ import type {
   DashboardDto,
   DashboardQuery,
   CreateRecurringRuleInput,
+  UpdateRecurringRuleInput,
   Frequency,
   InvoiceSummaryDto,
   ApiProblem,
@@ -219,8 +220,12 @@ export const api = {
           amountCents: number;
           frequency: Frequency;
           active: boolean;
+          nextDate: string | null;
         }[]
       >('/recurring'),
+    update: (id: string, input: UpdateRecurringRuleInput) =>
+      request<{ ok: true }>(`/recurring/${id}`, { method: 'PATCH', body: jsonBody(input) }),
+    remove: (id: string) => request<{ ok: true }>(`/recurring/${id}`, { method: 'DELETE' }),
     create: (input: CreateRecurringRuleInput) =>
       request<{ ok: true }>('/recurring', { method: 'POST', body: jsonBody(input) }),
     setActive: (id: string, active: boolean) =>

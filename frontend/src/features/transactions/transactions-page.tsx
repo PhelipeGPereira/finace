@@ -1,3 +1,4 @@
+import { useUpdateTransaction } from '@/features/finance/hooks';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, useSearch } from '@tanstack/react-router';
 import {
@@ -165,6 +166,12 @@ function TransactionRow({ tx, onEdit }: { tx: TransactionDto; onEdit: () => void
                   {PAYMENT_METHOD_LABELS[tx.paymentMethod]}
                 </p>
               )}
+              {tx.status !== 'PAID' &&
+                !(tx.account.type === 'CREDIT_CARD' && tx.type === 'EXPENSE') && (
+                  <span className="lg:hidden">
+                    <MarkPaid id={tx.id} />
+                  </span>
+                )}
               {tx.notes && <StickyNote className="size-3 shrink-0 text-fg-muted" aria-hidden />}
               {tx.tags.map((tag) => (
                 <Badge key={tag.id} variant="outline" className="px-1.5 py-0 text-[11px]">
@@ -198,7 +205,14 @@ function TransactionRow({ tx, onEdit }: { tx: TransactionDto; onEdit: () => void
       </td>
 
       <td className="hidden px-4 py-2.5 lg:table-cell">
-        <StatusDot status={tx.status} />
+        {tx.account.type === 'CREDIT_CARD' && tx.type === 'EXPENSE' ? (
+          <span className="text-xs text-fg-muted">Na fatura</span>
+        ) : (
+          <>
+            <StatusDot status={tx.status} />
+            {tx.status !== 'PAID' && <MarkPaid id={tx.id} />}
+          </>
+        )}
       </td>
 
       <td className="whitespace-nowrap px-4 py-2.5 text-right">
@@ -617,5 +631,22 @@ export function TransactionsPage() {
         tagSuggestions={tagSuggestions}
       />
     </div>
+  );
+}
+
+function MarkPaid({ id }: { id: string }) {
+  const update = useUpdateTransaction();
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      loading={update.isPending}
+      onClick={(event) => {
+        event.stopPropagation();
+        update.mutate({ id, input: { paidAt: new Date().toISOString() } });
+      }}
+    >
+      Marcar como pago
+    </Button>
   );
 }

@@ -164,6 +164,9 @@ export function TransactionDrawer({
     categories,
     type === 'INCOME' ? 'INCOME' : 'EXPENSE',
   ).filter(({ category }) => !category.archived || category.id === transaction?.category?.id);
+  const onCard =
+    type === 'EXPENSE' &&
+    accounts.find((account) => account.id === accountId)?.type === 'CREDIT_CARD';
   const canSplit =
     !editing &&
     type === 'EXPENSE' &&
@@ -444,13 +447,21 @@ export function TransactionDrawer({
         </div>
 
         <div className="space-y-3 rounded-md border bg-surface-2/30 p-3">
-          <label className="flex cursor-pointer select-none items-center gap-2 text-[13px] text-fg">
-            <Checkbox {...register('paid')} />
-            {paidLabel(type)}
-          </label>
-          <p className="text-xs text-fg-muted">
-            Marque se o dinheiro já saiu ou entrou. Desmarcado, fica como pendente.
-          </p>
+          {onCard ? (
+            <p className="text-[13px] text-fg-muted">
+              Compra no cartão: o pagamento é feito pela fatura, na tela Cartões.
+            </p>
+          ) : (
+            <>
+              <label className="flex cursor-pointer select-none items-center gap-2 text-[13px] text-fg">
+                <Checkbox {...register('paid')} />
+                {paidLabel(type)}
+              </label>
+              <p className="text-xs text-fg-muted">
+                Marque se o dinheiro já saiu ou entrou. Desmarcado, fica como pendente.
+              </p>
+            </>
+          )}
 
           {type !== 'TRANSFER' && (
             <div className="space-y-1.5">

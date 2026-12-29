@@ -10,6 +10,7 @@ import { useMe } from '@/features/auth/hooks';
 import { DashboardCharts, DashboardChartsSkeleton } from '@/features/dashboard/dashboard-charts';
 import { DashboardFilters } from '@/features/dashboard/dashboard-filters';
 import { DashboardKpis } from '@/features/dashboard/dashboard-kpis';
+import { OverdueAlert } from '@/features/dashboard/overdue-alert';
 import { StartHereChecklist } from '@/features/dashboard/start-here';
 import { anyTransactionsQueryOptions, dashboardQueryOptions } from '@/features/finance/queries';
 import { useGlobalPeriod } from '@/features/period/use-global-period';
@@ -54,6 +55,7 @@ export function DashboardPage() {
         <StartHereChecklist />
       ) : (
         <>
+          <OverdueAlert />
           <StartHereChecklist compact />
 
           <DashboardFilters

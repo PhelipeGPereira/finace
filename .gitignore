@@ -10,3 +10,6 @@ Thumbs.db
 backend/src/generated/
 *.tsbuildinfo
 .playwright/
+
+# Backups têm dados pessoais
+backups/
