@@ -112,17 +112,17 @@ export function AccountDialog({
           <DialogDescription>
             {editing
               ? 'Mudar o saldo inicial recalcula o saldo atual, mas não altera o histórico.'
-              : 'O saldo atual é o saldo inicial mais tudo o que passar por esta conta.'}
+              : 'Cadastre cada lugar onde você guarda dinheiro. Basta dar um nome e dizer quanto há nele hoje.'}
           </DialogDescription>
         </DialogHeader>
 
         <form id="account-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <div className="space-y-1.5">
-            <Label htmlFor="account-name">Nome</Label>
+            <Label htmlFor="account-name">Que nome você dá a ela?</Label>
             <Input
               id="account-name"
               autoFocus
-              placeholder="Conta corrente, carteira, cartão…"
+              placeholder="Ex.: Nubank, Itaú, Carteira"
               invalid={Boolean(errors.name)}
               aria-describedby={errors.name ? 'account-name-error' : undefined}
               {...register('name')}
@@ -136,14 +136,17 @@ export function AccountDialog({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="account-type">Tipo</Label>
+              <Label htmlFor="account-type">Que tipo é?</Label>
               <Select id="account-type" {...register('type')}>
-                {ACCOUNT_TYPES.map((value) => (
+                {ACCOUNT_TYPES.filter((value) => value !== 'CREDIT_CARD' || isCard).map((value) => (
                   <option key={value} value={value}>
                     {ACCOUNT_TYPE_LABELS[value]}
                   </option>
                 ))}
               </Select>
+              {!editing && (
+                <p className="text-xs text-fg-muted">Cartão de crédito se cadastra em Cartões.</p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -159,7 +162,7 @@ export function AccountDialog({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="account-balance">Saldo inicial</Label>
+              <Label htmlFor="account-balance">Quanto havia nela na data abaixo?</Label>
               <MoneyInput
                 id="account-balance"
                 value={balance}
@@ -175,13 +178,13 @@ export function AccountDialog({
                 <p className="text-xs text-fg-muted">
                   {isCard
                     ? 'Para cartão, informe a dívida atual como valor negativo.'
-                    : 'Quanto havia nesta conta antes do primeiro lançamento.'}
+                    : 'Olhe o saldo no app do banco. A partir daí, registre só o que acontecer depois.'}
                 </p>
               )}
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="account-opening-date">Data do saldo</Label>
+              <Label htmlFor="account-opening-date">Data desse saldo (já vem hoje)</Label>
               <Input
                 id="account-opening-date"
                 type="date"

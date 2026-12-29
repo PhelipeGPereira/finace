@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Archive,
   ArchiveRestore,
-  CreditCard,
   Pencil,
   Plus,
   RefreshCw,
@@ -242,12 +241,12 @@ export function AccountsPage() {
         <div className="rounded-lg border border-dashed">
           <EmptyState
             icon={Wallet}
-            title={includeArchived ? 'Nenhuma conta cadastrada' : 'Comece pela sua primeira conta'}
-            description="Conta corrente, poupança, carteira ou cartão. O saldo inicial pode ser o de hoje; a partir daí tudo é calculado pelos lançamentos."
+            title={includeArchived ? 'Nenhuma conta cadastrada' : 'Onde está o seu dinheiro?'}
+            description="1. Crie uma conta para cada lugar (banco, poupança, carteira) com o saldo de hoje. 2. Em Lançamentos, registre o que entrar e sair. 3. O app atualiza o saldo sozinho. Ele não se conecta ao seu banco."
             action={
               <Button size="sm" onClick={openCreate}>
                 <Plus aria-hidden />
-                Criar conta
+                Criar minha primeira conta
               </Button>
             }
           />
@@ -264,14 +263,13 @@ export function AccountsPage() {
           <AccountGroup
             title="Cartões de crédito"
             accounts={cards}
-            emptyLabel="Nenhum cartão cadastrado. Cartões entram como conta do tipo cartão de crédito."
+            emptyLabel="Nenhum cartão. Cadastre na tela Cartões."
             onEdit={openEdit}
             onStatement={setStatementFor}
           />
-          <p className="flex items-center gap-2 text-xs text-fg-muted">
-            <CreditCard className="size-3.5" aria-hidden />
-            Fatura, limite e parcelamento chegam na F2. Por enquanto o cartão aparece como conta com
-            saldo negativo.
+          <p className="text-xs text-fg-muted">
+            O saldo muda quando você registra algo em Lançamentos. Para passar dinheiro de uma conta
+            a outra, use uma transferência.
           </p>
         </div>
       )}
