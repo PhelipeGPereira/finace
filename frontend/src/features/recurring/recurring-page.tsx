@@ -1,3 +1,10 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import {
@@ -39,11 +46,13 @@ export function RecurringPage() {
     autoPost: false,
   });
   const [error, setError] = useState('');
+  const [open, setOpen] = useState(false);
   const done = () => queryClient.invalidateQueries();
   const create = useMutation({
     mutationFn: api.recurring.create,
     onSuccess: () => {
       setForm((f) => ({ ...f, description: '', amountCents: 0 }));
+      setOpen(false);
       void done();
     },
     onError: (e) => setError(e.message),
@@ -80,127 +89,130 @@ export function RecurringPage() {
       <PageHeader
         title="Recorrências"
         description="Contas fixas, como aluguel, assinatura e salário. Cadastre uma vez e o app lança sozinho."
+        actions={<Button onClick={() => setOpen(true)}>Nova recorrência</Button>}
       />
 
-      <form onSubmit={submit} className="grid items-end gap-3 sm:grid-cols-3">
-        <label className="text-xs text-fg-muted">
-          É gasto ou ganho?
-          <select
-            aria-label="Tipo"
-            className={FIELD}
-            value={form.type}
-            onChange={(e) =>
-              setForm({ ...form, type: e.target.value as 'EXPENSE' | 'INCOME', categoryId: '' })
-            }
-          >
-            <option value="EXPENSE">Despesa</option>
-            <option value="INCOME">Receita</option>
-          </select>
-        </label>
-        <label className="text-xs text-fg-muted">
-          O que é?
-          <Input
-            placeholder="Ex.: Aluguel, Netflix, Salário"
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-          />
-        </label>
-        <label className="text-xs text-fg-muted">
-          Valor
-          <MoneyInput
-            value={form.amountCents}
-            onChange={(amountCents) => setForm((f) => ({ ...f, amountCents }))}
-          />
-        </label>
-        <label className="text-xs text-fg-muted">
-          De qual conta ou cartão?
-          <select
-            aria-label="Conta"
-            className={FIELD}
-            value={form.accountId}
-            onChange={(e) => setForm({ ...form, accountId: e.target.value })}
-          >
-            <option value="">Conta ou cartão</option>
-            {accounts.data?.items
-              .filter((a) => !a.archived)
-              .map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-          </select>
-          <span className="block">Onde o valor sai ou entra.</span>
-        </label>
-        <label className="text-xs text-fg-muted">
-          Categoria (opcional)
-          <select
-            aria-label="Categoria"
-            className={FIELD}
-            value={form.categoryId}
-            onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
-          >
-            <option value="">Sem categoria</option>
-            {categoriesForKind(categories.data?.items ?? [], form.type).map(({ category }) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs text-fg-muted">
-          Repete quando?
-          <select
-            aria-label="Frequência"
-            className={FIELD}
-            value={form.frequency}
-            onChange={(e) =>
-              setForm({ ...form, frequency: e.target.value as (typeof FREQUENCIES)[number] })
-            }
-          >
-            {FREQUENCIES.map((f) => (
-              <option key={f} value={f}>
-                {FREQUENCY_LABELS[f]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs text-fg-muted">
-          Primeira data
-          <Input
-            type="date"
-            value={form.startDate}
-            onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-          />
-          <span className="block">Datas passadas são lançadas de uma vez.</span>
-        </label>
-        <label className="flex h-9 items-center gap-2 text-[13px] text-fg-muted">
-          <input
-            type="checkbox"
-            checked={form.autoPost}
-            onChange={(e) => setForm({ ...form, autoPost: e.target.checked })}
-          />
-          Já marcar como pago
-        </label>
-        <Button type="submit" loading={create.isPending}>
-          Adicionar
-        </Button>
-      </form>
-      <p className="text-xs text-fg-muted">
-        Com “Já marcar como pago”, cada lançamento nasce pago, útil para débito automático. Sem a
-        opção, ele fica a pagar até você confirmar. “Pausar” interrompe os próximos lançamentos; ao
-        retomar, o período pausado não é lançado.
-      </p>
-      {error && <p className="text-[13px] text-danger">{error}</p>}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Nova recorrência</DialogTitle>
+            <DialogDescription>O app lança sozinho nas datas escolhidas.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submit} className="grid items-start gap-3 sm:grid-cols-2">
+            <label className="text-xs text-fg-muted">
+              É gasto ou ganho?
+              <select
+                aria-label="Tipo"
+                className={FIELD}
+                value={form.type}
+                onChange={(e) =>
+                  setForm({ ...form, type: e.target.value as 'EXPENSE' | 'INCOME', categoryId: '' })
+                }
+              >
+                <option value="EXPENSE">Despesa</option>
+                <option value="INCOME">Receita</option>
+              </select>
+            </label>
+            <label className="text-xs text-fg-muted">
+              O que é?
+              <Input
+                placeholder="Ex.: Aluguel, Netflix, Salário"
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+              />
+            </label>
+            <label className="text-xs text-fg-muted">
+              Valor
+              <MoneyInput
+                value={form.amountCents}
+                onChange={(amountCents) => setForm((f) => ({ ...f, amountCents }))}
+              />
+            </label>
+            <label className="text-xs text-fg-muted">
+              De qual conta ou cartão?
+              <select
+                aria-label="Conta"
+                className={FIELD}
+                value={form.accountId}
+                onChange={(e) => setForm({ ...form, accountId: e.target.value })}
+              >
+                <option value="">Conta ou cartão</option>
+                {accounts.data?.items
+                  .filter((a) => !a.archived)
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+              </select>
+              <span className="block">Onde o valor sai ou entra.</span>
+            </label>
+            <label className="text-xs text-fg-muted">
+              Categoria (opcional)
+              <select
+                aria-label="Categoria"
+                className={FIELD}
+                value={form.categoryId}
+                onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+              >
+                <option value="">Sem categoria</option>
+                {categoriesForKind(categories.data?.items ?? [], form.type).map(({ category }) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs text-fg-muted">
+              Repete quando?
+              <select
+                aria-label="Frequência"
+                className={FIELD}
+                value={form.frequency}
+                onChange={(e) =>
+                  setForm({ ...form, frequency: e.target.value as (typeof FREQUENCIES)[number] })
+                }
+              >
+                {FREQUENCIES.map((f) => (
+                  <option key={f} value={f}>
+                    {FREQUENCY_LABELS[f]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs text-fg-muted">
+              Primeira data
+              <Input
+                type="date"
+                value={form.startDate}
+                onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+              />
+              <span className="block">Datas passadas são lançadas de uma vez.</span>
+            </label>
+            <label className="flex h-9 items-center gap-2 text-[13px] text-fg-muted">
+              <input
+                type="checkbox"
+                checked={form.autoPost}
+                onChange={(e) => setForm({ ...form, autoPost: e.target.checked })}
+              />
+              Já marcar como pago
+            </label>
+            <Button type="submit" loading={create.isPending}>
+              Adicionar
+            </Button>
+          </form>
+          <p className="text-xs text-fg-muted">
+            Marque “Já marcar como pago” para débito automático.
+          </p>
+          {error && <p className="text-[13px] text-danger">{error}</p>}
+        </DialogContent>
+      </Dialog>
 
       {rules.isError && <p className="text-danger">Não foi possível carregar.</p>}
       {rules.data?.length === 0 && (
         <div className="space-y-2 rounded-lg border border-dashed p-4 text-sm text-fg-muted">
           <p>Nenhuma conta fixa ainda. Exemplo: “Aluguel”, R$ 1.200, repete todo mês.</p>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => document.querySelector<HTMLSelectElement>('form select')?.focus()}
-          >
+          <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
             Cadastrar a primeira
           </Button>
         </div>
@@ -232,7 +244,7 @@ export function RecurringPage() {
           </p>
         </div>
       )}
-      <ul className="divide-y rounded-lg border">
+      <ul className="divide-y rounded-lg border empty:hidden">
         {rules.data?.map((rule) => (
           <li key={rule.id} className="flex items-center justify-between gap-3 px-4 py-3">
             <span className="text-sm text-fg">

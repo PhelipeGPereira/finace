@@ -1,3 +1,10 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { createGoalSchema, formatCents, todayCivil, toISO, type GoalDto } from '@finace/shared';
@@ -15,11 +22,13 @@ export function GoalsPage() {
   const goals = useQuery({ queryKey: ['goals'], queryFn: api.goals.list });
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState('');
+  const [open, setOpen] = useState(false);
   const done = () => queryClient.invalidateQueries({ queryKey: ['goals'] });
   const create = useMutation({
     mutationFn: api.goals.create,
     onSuccess: () => {
       setForm(EMPTY);
+      setOpen(false);
       void done();
     },
     onError: (e) => setError(e.message),
@@ -37,38 +46,54 @@ export function GoalsPage() {
       <PageHeader
         title="Metas"
         description="Acompanhe quanto já juntou para uma viagem ou reserva. Registrar aqui não move dinheiro entre contas."
+        actions={<Button onClick={() => setOpen(true)}>Nova meta</Button>}
       />
-      <form onSubmit={submit} className="grid items-end gap-3 sm:grid-cols-4">
-        <label className="text-xs text-fg-muted">
-          Para o que é?
-          <Input
-            placeholder="Ex.: Viagem"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-          />
-        </label>
-        <label className="text-xs text-fg-muted">
-          Quanto quer juntar?
-          <MoneyInput
-            value={form.targetCents}
-            onChange={(targetCents) => setForm((f) => ({ ...f, targetCents }))}
-          />
-        </label>
-        <label className="text-xs text-fg-muted">
-          Até quando? (opcional)
-          <Input
-            type="date"
-            value={form.targetDate}
-            onChange={(e) => setForm({ ...form, targetDate: e.target.value })}
-          />
-        </label>
-        <Button type="submit" loading={create.isPending}>
-          Criar meta
-        </Button>
-      </form>
-      {error && <p className="text-[13px] text-danger">{error}</p>}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Nova meta</DialogTitle>
+            <DialogDescription>Dê um nome e diga quanto quer juntar.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submit} className="grid items-start gap-3 sm:grid-cols-2">
+            <label className="text-xs text-fg-muted">
+              Para o que é?
+              <Input
+                placeholder="Ex.: Viagem"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+              />
+            </label>
+            <label className="text-xs text-fg-muted">
+              Quanto quer juntar?
+              <MoneyInput
+                value={form.targetCents}
+                onChange={(targetCents) => setForm((f) => ({ ...f, targetCents }))}
+              />
+            </label>
+            <label className="text-xs text-fg-muted">
+              Até quando? (opcional)
+              <Input
+                type="date"
+                value={form.targetDate}
+                onChange={(e) => setForm({ ...form, targetDate: e.target.value })}
+              />
+            </label>
+            <Button type="submit" loading={create.isPending}>
+              Criar meta
+            </Button>
+          </form>
+          {error && <p className="text-[13px] text-danger">{error}</p>}
+        </DialogContent>
+      </Dialog>
       {goals.isError && <p className="text-danger">Não foi possível carregar as metas.</p>}
-      {goals.data?.length === 0 && <p className="text-fg-muted">Nenhuma meta ainda.</p>}
+      {goals.data?.length === 0 && (
+        <div className="space-y-2 rounded-lg border border-dashed p-8 text-center text-sm text-fg-muted">
+          <p>Nenhuma meta ainda. Exemplo: “Viagem”, R$ 3.000.</p>
+          <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+            Criar a primeira
+          </Button>
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         {goals.data?.map((goal) => (
           <GoalCard key={goal.id} goal={goal} onChange={done} />
