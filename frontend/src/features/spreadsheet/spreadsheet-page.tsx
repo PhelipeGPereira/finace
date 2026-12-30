@@ -71,6 +71,7 @@ import type { SpreadsheetSearch } from '@/lib/search';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { ActiveCellStore } from './spreadsheet-cell';
+import { PasteDialog } from './paste-dialog';
 import { SpreadsheetGrid } from './spreadsheet-grid';
 import {
   COLUMN_META,
@@ -683,6 +684,13 @@ export function SpreadsheetPage() {
             </p>
           </div>
         )}
+
+        <div className="px-3 py-2">
+          <PasteDialog accounts={accountItems} />
+          <p className="mt-1 text-xs text-fg-muted">
+            Para um só lançamento, use a linha em branco no fim da planilha.
+          </p>
+        </div>
 
         {filtersOpen && (
           <div className="mt-3 grid gap-2 border-t pt-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">

@@ -18,7 +18,7 @@ interface SpreadsheetPrefsStore {
   resetWorkspace: (workspaceId: string) => void;
 }
 
-const EMPTY_PREFS: WorkspacePrefs = { hidden: [], widths: {} };
+const EMPTY_PREFS: WorkspacePrefs = { hidden: ['paymentMethod'], widths: {} };
 
 function clampWidth(id: DataColumnId, width: number): number {
   const meta = COLUMN_META[id];
