@@ -145,7 +145,7 @@ export function RecurringPage() {
                     </option>
                   ))}
               </select>
-              <span className="block">Onde o valor sai ou entra.</span>
+              <span className="block text-xs">Onde o valor sai ou entra.</span>
             </label>
             <label className="flex flex-col gap-1.5 text-[13px] text-fg-muted">
               Categoria (opcional)
@@ -187,7 +187,7 @@ export function RecurringPage() {
                 value={form.startDate}
                 onChange={(e) => setForm({ ...form, startDate: e.target.value })}
               />
-              <span className="block">Datas passadas são lançadas de uma vez.</span>
+              <span className="block text-xs">Datas passadas são lançadas de uma vez.</span>
             </label>
             <label className="flex cursor-pointer items-start gap-2 self-center text-[13px] text-fg">
               <input
