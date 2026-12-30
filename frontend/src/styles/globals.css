@@ -212,3 +212,56 @@
     background-color: inherit;
   }
 }
+
+/*
+ * Listas de seleção no estilo do app. Onde o navegador não suporta
+ * `base-select`, fica o controle nativo, só com as cores certas nas opções.
+ */
+select option {
+  background-color: var(--surface);
+  color: var(--fg);
+}
+
+@supports (appearance: base-select) {
+  select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  select::picker-icon {
+    color: var(--fg-muted);
+    font-size: 0.625rem;
+  }
+
+  select::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    max-height: 16rem;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+  }
+
+  select option {
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    font-size: 0.875rem;
+  }
+
+  select option:hover,
+  select option:focus-visible {
+    background: var(--surface-2);
+    outline: none;
+  }
+
+  select option:checked {
+    background: var(--accent-subtle);
+  }
+}
