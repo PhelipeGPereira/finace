@@ -75,63 +75,54 @@ export function DashboardKpis({ data, isPending, period, query }: DashboardKpisP
 
   const resultTone = kpis.resultCents < 0 ? 'expense' : kpis.resultCents > 0 ? 'income' : 'neutral';
 
+  const flow = [
+    ['Receitas', kpis.incomeCents, 'text-income', 'up', kpis.deltas.income, query.type ?? 'INCOME'],
+    ['Despesas', kpis.expenseCents, 'text-expense', 'down', kpis.deltas.expense, query.type ?? 'EXPENSE'],
+    [
+      'Resultado',
+      kpis.resultCents,
+      resultTone === 'income' ? 'text-income' : resultTone === 'expense' ? 'text-expense' : 'text-fg',
+      'up',
+      kpis.deltas.result,
+      query.type,
+    ],
+  ] as const;
+
   return (
     <div className="space-y-2">
-      <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-4">
-        <KpiCard
-          className="min-w-[82%] snap-start sm:min-w-0"
-          label="Saldo nas contas"
-          valueCents={kpis.balanceCents}
-          tone={kpis.balanceCents < 0 ? 'expense' : 'neutral'}
-          hint="Contas que não são cartão de crédito."
-          action={<DetailLink to="/contas" />}
-        />
-        <KpiCard
-          className="min-w-[82%] snap-start sm:min-w-0"
-          label="Receitas do período"
-          valueCents={kpis.incomeCents}
-          tone="income"
-          delta={<DeltaIndicator delta={kpis.deltas.income} goodWhen="up" />}
-          hint={periodHint}
-          action={
-            <DetailLink
-              to="/lancamentos"
-              search={transactionsSearchFor({ ...base, type: query.type ?? 'INCOME' })}
-            />
-          }
-        />
-        <KpiCard
-          className="min-w-[82%] snap-start sm:min-w-0"
-          label="Despesas do período"
-          valueCents={kpis.expenseCents}
-          tone="expense"
-          delta={<DeltaIndicator delta={kpis.deltas.expense} goodWhen="down" />}
-          hint={periodHint}
-          action={
-            <DetailLink
-              to="/lancamentos"
-              search={transactionsSearchFor({ ...base, type: query.type ?? 'EXPENSE' })}
-            />
-          }
-        />
-        <KpiCard
-          className="min-w-[82%] snap-start sm:min-w-0"
-          label="Resultado (entradas − saídas)"
-          valueCents={kpis.resultCents}
-          tone={resultTone}
-          delta={<DeltaIndicator delta={kpis.deltas.result} goodWhen="up" />}
-          hint="Inclui o que ainda não foi pago ou recebido."
-          action={
-            <DetailLink
-              to="/lancamentos"
-              search={transactionsSearchFor({ ...base, type: query.type })}
-            />
-          }
-        />
+      <section className="overflow-hidden rounded-lg border bg-surface">
+        <div className="bg-accent px-5 py-6 text-accent-fg">
+          <p className="text-sm">Você tem nas contas</p>
+          <p className="text-4xl font-semibold tabular-nums tracking-tight sm:text-5xl">
+            {formatCents(kpis.balanceCents)}
+          </p>
+          <Link to="/contas" className="text-[13px] underline underline-offset-2">
+            Ver contas
+          </Link>
+        </div>
+        <dl className="grid divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          {flow.map(([label, cents, tone, goodWhen, delta, type]) => (
+            <div key={label} className="space-y-1 px-5 py-4">
+              <dt className="text-[13px] text-fg-muted">{label} no período</dt>
+              <dd className={`text-xl font-semibold tabular-nums ${tone}`}>{formatCents(cents)}</dd>
+              <DeltaIndicator delta={delta} goodWhen={goodWhen} />
+              <dd>
+                <DetailLink
+                  to="/lancamentos"
+                  search={transactionsSearchFor({ ...base, type })}
+                />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <p className="text-xs text-fg-muted">
+        {periodHint}. O resultado inclui o que ainda não foi pago ou recebido.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {showMore && (
           <>
             <KpiCard
-              className="min-w-[82%] snap-start sm:min-w-0"
               label="A pagar no período"
               valueCents={kpis.pendingCents}
               tone={kpis.pendingCents > 0 ? 'expense' : 'muted'}
@@ -148,7 +139,6 @@ export function DashboardKpis({ data, isPending, period, query }: DashboardKpisP
               }
             />
             <KpiCard
-              className="min-w-[82%] snap-start sm:min-w-0"
               label="Faturas abertas"
               valueCents={kpis.openInvoicesCents}
               tone={kpis.openInvoicesCents > 0 ? 'expense' : 'muted'}
@@ -160,7 +150,6 @@ export function DashboardKpis({ data, isPending, period, query }: DashboardKpisP
               action={<DetailLink to="/cartoes" />}
             />
             <KpiCard
-              className="min-w-[82%] snap-start sm:min-w-0"
               label="Próximos vencimentos"
               valueCents={kpis.upcomingDueCents}
               tone={kpis.upcomingDueCents > 0 ? 'neutral' : 'muted'}
@@ -182,7 +171,6 @@ export function DashboardKpis({ data, isPending, period, query }: DashboardKpisP
               }
             />
             <KpiCard
-              className="min-w-[82%] snap-start sm:min-w-0"
               label="Contas menos cartões"
               valueCents={kpis.patrimonyCents}
               tone={kpis.patrimonyCents < 0 ? 'expense' : 'neutral'}

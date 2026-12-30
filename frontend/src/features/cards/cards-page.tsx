@@ -147,14 +147,8 @@ export function CardsPage() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {cards.data?.map((card) => (
           <Card key={card.id}>
-            <CardContent className="space-y-1 p-4">
-              <p className="font-medium text-fg">{card.name}</p>
-              <p className="text-[13px] text-fg-muted">
-                Disponível {formatCents(card.availableCents)} de {formatCents(card.limitCents)}
-              </p>
-              <p className="text-xs text-fg-muted">
-                Fecha dia {card.closingDay} · vence dia {card.dueDay}
-              </p>
+            <CardContent className="space-y-2 p-4">
+              <CardFace card={card} />
               <Button
                 size="sm"
                 onClick={() => {
@@ -320,6 +314,48 @@ function Invoices({ cardId, cardAccountId }: { cardId: string; cardAccountId: st
           </CardContent>
         </Card>
       ))}
+    </div>
+  );
+}
+
+// Cor estável por cartão, escura o bastante para texto branco.
+const CARD_COLORS = ['#4c1d95', '#1e3a8a', '#134e4a', '#7c2d12', '#831843', '#1f2937'];
+
+function CardFace({ card }: { card: CardDto }) {
+  const used = Math.max(0, card.limitCents - card.availableCents);
+  const percent = card.limitCents > 0 ? Math.min(100, (used / card.limitCents) * 100) : 0;
+  const seed = [...card.id].reduce((total, char) => total + char.charCodeAt(0), 0);
+
+  return (
+    <div
+      className="space-y-4 rounded-lg p-4 text-white"
+      style={{ backgroundColor: CARD_COLORS[seed % CARD_COLORS.length] }}
+    >
+      <div className="flex justify-between gap-3">
+        <p className="font-semibold">{card.name}</p>
+        <p className="text-xs">
+          Fecha dia {card.closingDay} · vence dia {card.dueDay}
+        </p>
+      </div>
+      <div>
+        <p className="text-xs">Disponível</p>
+        <p className="text-2xl font-semibold tabular-nums">{formatCents(card.availableCents)}</p>
+      </div>
+      <div className="space-y-1">
+        <div
+          role="progressbar"
+          aria-label="Limite usado"
+          aria-valuenow={Math.round(percent)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          className="h-2 overflow-hidden rounded-full bg-white/25"
+        >
+          <div className="h-full bg-white" style={{ width: `${percent}%` }} />
+        </div>
+        <p className="text-xs">
+          {formatCents(used)} usados de {formatCents(card.limitCents)}
+        </p>
+      </div>
     </div>
   );
 }

@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Tokens do doc 03. Cinza neutro + acento indigo.
+ * Tokens do doc 03. Cinza neutro + acento azul-petróleo.
  * Verde e vermelho existem apenas para dinheiro — nunca para UI.
  */
 :root {
@@ -13,9 +13,9 @@
   --border: oklch(91% 0.003 270);
   --fg: oklch(18% 0.01 270);
   --fg-muted: oklch(50% 0.01 270);
-  --accent: oklch(55% 0.18 280);
+  --accent: oklch(45% 0.09 225);
   --accent-fg: oklch(100% 0 0);
-  --accent-subtle: oklch(96% 0.03 280);
+  --accent-subtle: oklch(95% 0.025 225);
   --income: oklch(52% 0.14 155);
   --expense: oklch(53% 0.19 22);
   --pending: oklch(62% 0.14 75);
@@ -30,9 +30,9 @@
   --border: oklch(27% 0.008 270);
   --fg: oklch(96% 0.003 270);
   --fg-muted: oklch(68% 0.008 270);
-  --accent: oklch(70% 0.16 280);
+  --accent: oklch(76% 0.1 220);
   --accent-fg: oklch(14% 0.005 270);
-  --accent-subtle: oklch(26% 0.06 280);
+  --accent-subtle: oklch(28% 0.045 225);
   --income: oklch(72% 0.15 155);
   --expense: oklch(70% 0.17 22);
   --pending: oklch(78% 0.14 75);
