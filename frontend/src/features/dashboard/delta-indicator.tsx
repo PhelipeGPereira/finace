@@ -16,7 +16,7 @@ export function DeltaIndicator({ delta, goodWhen }: DeltaIndicatorProps) {
         className="text-xs text-fg-muted tabular"
         title="Sem valor no período anterior para comparar"
       >
-        sem base
+        sem comparação
       </span>
     );
   }

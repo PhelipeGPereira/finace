@@ -29,7 +29,7 @@ export interface ChartCardProps {
 /** Card de gráfico com altura fixa: evita layout shift e mantém o regime visível. */
 export function ChartCard({
   title,
-  regime = 'competência',
+  regime = 'Pela data do lançamento',
   description,
   legend,
   action,
@@ -43,7 +43,7 @@ export function ChartCard({
         <div className="min-w-0">
           <CardTitle className="text-sm font-semibold">{title}</CardTitle>
           <CardDescription className="mt-0.5 text-xs">
-            Regime de {regime}
+            {regime}
             {description ? ` · ${description}` : ''}
           </CardDescription>
         </div>

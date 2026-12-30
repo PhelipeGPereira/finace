@@ -40,8 +40,8 @@ export function MonthPicker({
         >
           <ChevronLeft aria-hidden />
         </Button>
-        <div className="flex h-9 min-w-[8.5rem] items-center justify-center border-y bg-surface px-2 text-[13px] capitalize text-fg">
-          {label}
+        <div className="flex h-9 min-w-[8.5rem] items-center justify-center border-y bg-surface px-2 text-[13px] text-fg">
+          <span className="inline-block first-letter:uppercase">{label}</span>
         </div>
         <Button
           variant="secondary"

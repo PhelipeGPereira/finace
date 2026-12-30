@@ -111,7 +111,7 @@ export function PeriodSelector({ className }: { className?: string }) {
         className="flex h-9 max-w-[10.5rem] items-center gap-1.5 rounded-md border bg-surface px-2.5 text-[13px] text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg sm:max-w-none"
       >
         <CalendarDays className="size-3.5 shrink-0" aria-hidden />
-        <span className="truncate capitalize">{periodLabel(period)}</span>
+        <span className="truncate first-letter:uppercase">{periodLabel(period)}</span>
         <ChevronDown className="size-3.5 shrink-0" aria-hidden />
       </button>
 
@@ -176,7 +176,7 @@ export function PeriodSelector({ className }: { className?: string }) {
               >
                 <ChevronLeft aria-hidden />
               </Button>
-              <p className="min-w-0 flex-1 truncate text-center text-[13px] font-medium capitalize text-fg">
+              <p className="min-w-0 flex-1 truncate text-center text-[13px] font-medium first-letter:uppercase text-fg">
                 {periodLabel(period)}
               </p>
               <Button

@@ -56,8 +56,6 @@ export function DashboardPage() {
       ) : (
         <>
           <OverdueAlert />
-          <StartHereChecklist compact />
-
           <DashboardFilters
             search={search}
             onChange={(patch) =>
@@ -104,6 +102,8 @@ export function DashboardPage() {
               <DashboardCharts data={dashboard.data} query={query} />
             </div>
           )}
+
+          <StartHereChecklist compact />
         </>
       )}
     </div>

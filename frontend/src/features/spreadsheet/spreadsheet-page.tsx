@@ -587,7 +587,7 @@ export function SpreadsheetPage() {
           ) : (
             <div className="flex h-9 items-center gap-1.5 rounded-md border bg-surface px-2.5 text-[13px] text-fg">
               <CalendarDays className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
-              <span className="capitalize">{periodLabel(period)}</span>
+              <span className="inline-block first-letter:uppercase">{periodLabel(period)}</span>
             </div>
           )}
 
@@ -685,11 +685,8 @@ export function SpreadsheetPage() {
           </div>
         )}
 
-        <div className="px-3 py-2">
+        <div className="border-t px-3 py-2">
           <PasteDialog accounts={accountItems} />
-          <p className="mt-1 text-xs text-fg-muted">
-            Para um só lançamento, use a linha em branco no fim da planilha.
-          </p>
         </div>
 
         {filtersOpen && (
@@ -849,7 +846,7 @@ export function SpreadsheetPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-surface-2/40 px-3 py-2 text-[12px] text-fg-muted">
               <span>
                 {loadedCount === 0
-                  ? 'Nenhuma linha carregada'
+                  ? 'Nenhum lançamento neste período'
                   : `${loadedCount.toLocaleString('pt-BR')} ${
                       loadedCount === 1 ? 'linha exibida' : 'linhas exibidas'
                     }`}
@@ -857,7 +854,6 @@ export function SpreadsheetPage() {
                   ? ` de ${totalRows.toLocaleString('pt-BR')} no filtro (limite de ${GRID_LIMIT.toLocaleString('pt-BR')} na grade; a exportação inclui todas)`
                   : ''}
               </span>
-              <span className="hidden sm:inline">Ordenação e filtros aplicados no servidor</span>
             </div>
 
             {empty && canCreate && (

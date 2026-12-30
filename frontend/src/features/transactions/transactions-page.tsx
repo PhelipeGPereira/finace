@@ -107,7 +107,7 @@ function TotalsBar({
       </div>
       <div>
         <p className="text-xs uppercase tracking-wide text-fg-muted">Despesas</p>
-        <MoneyText value={-expense} tone="expense" size="lg" className="mt-1 block" />
+        <MoneyText value={expense ? -expense : 0} tone="expense" size="lg" className="mt-1 block" />
       </div>
       <div>
         <p className="text-xs uppercase tracking-wide text-fg-muted">Resultado</p>
@@ -405,7 +405,7 @@ export function TransactionsPage() {
           ) : (
             <div className="flex h-9 items-center gap-1.5 rounded-md border bg-surface px-2.5 text-[13px] text-fg">
               <CalendarDays className="size-3.5 shrink-0 text-fg-muted" aria-hidden />
-              <span className="capitalize">{periodLabel(period)}</span>
+              <span className="inline-block first-letter:uppercase">{periodLabel(period)}</span>
             </div>
           )}
 

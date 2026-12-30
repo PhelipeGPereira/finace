@@ -77,11 +77,22 @@ export function DashboardKpis({ data, isPending, period, query }: DashboardKpisP
 
   const flow = [
     ['Receitas', kpis.incomeCents, 'text-income', 'up', kpis.deltas.income, query.type ?? 'INCOME'],
-    ['Despesas', kpis.expenseCents, 'text-expense', 'down', kpis.deltas.expense, query.type ?? 'EXPENSE'],
+    [
+      'Despesas',
+      kpis.expenseCents,
+      'text-expense',
+      'down',
+      kpis.deltas.expense,
+      query.type ?? 'EXPENSE',
+    ],
     [
       'Resultado',
       kpis.resultCents,
-      resultTone === 'income' ? 'text-income' : resultTone === 'expense' ? 'text-expense' : 'text-fg',
+      resultTone === 'income'
+        ? 'text-income'
+        : resultTone === 'expense'
+          ? 'text-expense'
+          : 'text-fg',
       'up',
       kpis.deltas.result,
       query.type,
@@ -91,7 +102,7 @@ export function DashboardKpis({ data, isPending, period, query }: DashboardKpisP
   return (
     <div className="space-y-2">
       <section className="overflow-hidden rounded-lg border bg-surface">
-        <div className="bg-accent px-5 py-6 text-accent-fg">
+        <div className="border-b bg-accent-subtle px-5 py-6 text-fg">
           <p className="text-sm">Você tem nas contas</p>
           <p className="text-4xl font-semibold tabular-nums tracking-tight sm:text-5xl">
             {formatCents(kpis.balanceCents)}
@@ -107,10 +118,7 @@ export function DashboardKpis({ data, isPending, period, query }: DashboardKpisP
               <dd className={`text-xl font-semibold tabular-nums ${tone}`}>{formatCents(cents)}</dd>
               <DeltaIndicator delta={delta} goodWhen={goodWhen} />
               <dd>
-                <DetailLink
-                  to="/lancamentos"
-                  search={transactionsSearchFor({ ...base, type })}
-                />
+                <DetailLink to="/lancamentos" search={transactionsSearchFor({ ...base, type })} />
               </dd>
             </div>
           ))}
