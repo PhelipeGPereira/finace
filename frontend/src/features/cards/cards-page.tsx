@@ -87,7 +87,7 @@ export function CardsPage() {
       />
 
       <form onSubmit={submit} className="grid items-end gap-3 sm:grid-cols-5">
-        <label className="text-xs text-fg-muted">
+        <label className="flex flex-col gap-1.5 text-[13px] text-fg-muted">
           Nome do cartão
           <Input
             placeholder="Ex.: Nubank"
@@ -95,7 +95,7 @@ export function CardsPage() {
             onChange={(e) => setForm({ ...form, name: e.target.value })}
           />
         </label>
-        <label className="text-xs text-fg-muted">
+        <label className="flex flex-col gap-1.5 text-[13px] text-fg-muted">
           Limite total
           <MoneyInput
             value={form.limitCents}
@@ -103,7 +103,7 @@ export function CardsPage() {
           />
         </label>
         {(['closingDay', 'dueDay'] as const).map((key) => (
-          <label key={key} className="text-xs text-fg-muted">
+          <label key={key} className="flex flex-col gap-1.5 text-[13px] text-fg-muted">
             {key === 'closingDay' ? 'Dia do fechamento' : 'Dia do vencimento'}
             <Input
               inputMode="numeric"

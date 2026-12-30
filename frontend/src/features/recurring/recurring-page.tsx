@@ -99,7 +99,7 @@ export function RecurringPage() {
             <DialogDescription>O app lança sozinho nas datas escolhidas.</DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="grid items-start gap-3 sm:grid-cols-2">
-            <label className="text-xs text-fg-muted">
+            <label className="flex flex-col gap-1.5 text-[13px] text-fg-muted">
               É gasto ou ganho?
               <select
                 aria-label="Tipo"
@@ -113,22 +113,22 @@ export function RecurringPage() {
                 <option value="INCOME">Receita</option>
               </select>
             </label>
-            <label className="text-xs text-fg-muted">
+            <label className="flex flex-col gap-1.5 text-[13px] text-fg-muted">
               O que é?
               <Input
-                placeholder="Ex.: Aluguel, Netflix, Salário"
+                placeholder="Ex.: Aluguel"
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
               />
             </label>
-            <label className="text-xs text-fg-muted">
+            <label className="flex flex-col gap-1.5 text-[13px] text-fg-muted">
               Valor
               <MoneyInput
                 value={form.amountCents}
                 onChange={(amountCents) => setForm((f) => ({ ...f, amountCents }))}
               />
             </label>
-            <label className="text-xs text-fg-muted">
+            <label className="flex flex-col gap-1.5 text-[13px] text-fg-muted">
               De qual conta ou cartão?
               <select
                 aria-label="Conta"
@@ -147,7 +147,7 @@ export function RecurringPage() {
               </select>
               <span className="block">Onde o valor sai ou entra.</span>
             </label>
-            <label className="text-xs text-fg-muted">
+            <label className="flex flex-col gap-1.5 text-[13px] text-fg-muted">
               Categoria (opcional)
               <select
                 aria-label="Categoria"
@@ -163,7 +163,7 @@ export function RecurringPage() {
                 ))}
               </select>
             </label>
-            <label className="text-xs text-fg-muted">
+            <label className="flex flex-col gap-1.5 text-[13px] text-fg-muted">
               Repete quando?
               <select
                 aria-label="Frequência"
@@ -180,7 +180,7 @@ export function RecurringPage() {
                 ))}
               </select>
             </label>
-            <label className="text-xs text-fg-muted">
+            <label className="flex flex-col gap-1.5 text-[13px] text-fg-muted">
               Primeira data
               <Input
                 type="date"
@@ -189,21 +189,22 @@ export function RecurringPage() {
               />
               <span className="block">Datas passadas são lançadas de uma vez.</span>
             </label>
-            <label className="flex h-9 items-center gap-2 text-[13px] text-fg-muted">
+            <label className="flex cursor-pointer items-start gap-2 self-center text-[13px] text-fg">
               <input
                 type="checkbox"
+                className="mt-0.5 accent-accent"
                 checked={form.autoPost}
                 onChange={(e) => setForm({ ...form, autoPost: e.target.checked })}
               />
-              Já marcar como pago
+              <span>
+                Já marcar como pago
+                <span className="block text-xs text-fg-muted">Útil para débito automático.</span>
+              </span>
             </label>
-            <Button type="submit" loading={create.isPending}>
+            <Button type="submit" className="mt-2 sm:col-span-2" loading={create.isPending}>
               Adicionar
             </Button>
           </form>
-          <p className="text-xs text-fg-muted">
-            Marque “Já marcar como pago” para débito automático.
-          </p>
           {error && <p className="text-[13px] text-danger">{error}</p>}
         </DialogContent>
       </Dialog>
@@ -219,14 +220,14 @@ export function RecurringPage() {
       )}
       {edit && (
         <div className="flex flex-wrap items-end gap-2 rounded-lg border p-3">
-          <label className="text-xs text-fg-muted">
+          <label className="flex flex-col gap-1.5 text-[13px] text-fg-muted">
             Descrição
             <Input
               value={edit.description}
               onChange={(e) => setEdit({ ...edit, description: e.target.value })}
             />
           </label>
-          <label className="text-xs text-fg-muted">
+          <label className="flex flex-col gap-1.5 text-[13px] text-fg-muted">
             Novo valor
             <MoneyInput
               value={edit.amountCents}

@@ -55,7 +55,7 @@ export function GoalsPage() {
             <DialogDescription>Dê um nome e diga quanto quer juntar.</DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="grid items-start gap-3 sm:grid-cols-2">
-            <label className="text-xs text-fg-muted">
+            <label className="flex flex-col gap-1.5 text-[13px] text-fg-muted">
               Para o que é?
               <Input
                 placeholder="Ex.: Viagem"
@@ -63,14 +63,14 @@ export function GoalsPage() {
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
             </label>
-            <label className="text-xs text-fg-muted">
+            <label className="flex flex-col gap-1.5 text-[13px] text-fg-muted">
               Quanto quer juntar?
               <MoneyInput
                 value={form.targetCents}
                 onChange={(targetCents) => setForm((f) => ({ ...f, targetCents }))}
               />
             </label>
-            <label className="text-xs text-fg-muted">
+            <label className="flex flex-col gap-1.5 text-[13px] text-fg-muted">
               Até quando? (opcional)
               <Input
                 type="date"
@@ -78,7 +78,7 @@ export function GoalsPage() {
                 onChange={(e) => setForm({ ...form, targetDate: e.target.value })}
               />
             </label>
-            <Button type="submit" loading={create.isPending}>
+            <Button type="submit" className="mt-2 sm:col-span-2" loading={create.isPending}>
               Criar meta
             </Button>
           </form>
