@@ -481,3 +481,17 @@ export type ConfirmImportInput = z.infer<typeof confirmImportSchema>;
 // ---------------------------------------------------------------------------
 
 export const roleSchema = z.enum(ROLES);
+
+/** Valor negativo é retirada. */
+export const goalEntrySchema = z.object({
+  amountCents: z.number().int().refine((value) => value !== 0),
+});
+export type GoalEntryInput = z.infer<typeof goalEntrySchema>;
+
+export interface GoalDto {
+  id: string;
+  name: string;
+  targetCents: number;
+  savedCents: number;
+  targetDate: string | null;
+}

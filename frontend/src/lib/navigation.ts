@@ -6,6 +6,7 @@ import {
   Repeat,
   Settings,
   Table2,
+  Target,
   Wallet,
 } from 'lucide-react';
 
@@ -30,6 +31,10 @@ export const NAV_GROUPS = [
       { to: '/cartoes', label: 'Cartões', icon: CreditCard },
     ],
   },
+  {
+    label: 'Planejar',
+    items: [{ to: '/metas', label: 'Metas', icon: Target }],
+  },
 ] as const;
 
 export const SETTINGS_ITEM = { to: '/config', label: 'Configurações', icon: Settings } as const;
@@ -38,7 +43,6 @@ const TITLES: Record<string, string> = Object.fromEntries([
   ...NAV_GROUPS.flatMap((group) => group.items.map((item) => [item.to, item.label])),
   [SETTINGS_ITEM.to, SETTINGS_ITEM.label],
   ['/orcamentos', 'Orçamentos'],
-  ['/metas', 'Metas'],
   ['/relatorios', 'Relatórios'],
 ]);
 

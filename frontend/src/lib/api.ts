@@ -10,6 +10,9 @@ import type {
   BulkUpdateTransactionsInput,
   CardDto,
   CreateCardInput,
+  CreateGoalInput,
+  GoalDto,
+  GoalEntryInput,
   DashboardDto,
   DashboardQuery,
   CreateRecurringRuleInput,
@@ -241,6 +244,14 @@ export const api = {
         type: query.type,
       })}`,
     ),
+  goals: {
+    list: () => request<GoalDto[]>('/goals'),
+    create: (input: CreateGoalInput) =>
+      request<{ ok: true }>('/goals', { method: 'POST', body: jsonBody(input) }),
+    addEntry: (id: string, input: GoalEntryInput) =>
+      request<{ ok: true }>(`/goals/${id}/entries`, { method: 'POST', body: jsonBody(input) }),
+    remove: (id: string) => request<{ ok: true }>(`/goals/${id}`, { method: 'DELETE' }),
+  },
   categories: {
     list: (query: Partial<ListCategoriesQuery> = {}) =>
       request<CategoryListResponse>(

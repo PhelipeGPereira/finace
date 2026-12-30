@@ -2,12 +2,13 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  type RouteComponent,
+  lazyRouteComponent,
   Link,
   Outlet,
   redirect,
 } from '@tanstack/react-router';
 import { FileQuestion, TriangleAlert } from 'lucide-react';
-import type { ReactElement } from 'react';
 import type { AuthResponse } from '@finace/shared';
 import { queryClient } from '@/app/query-client';
 import { AppShell } from '@/components/layout/app-shell';
@@ -24,15 +25,29 @@ import {
   validateSpreadsheetSearch,
   validateTransactionsSearch,
 } from '@/lib/search';
-import { DashboardPage } from '@/pages/dashboard-page';
-import { BudgetsPage, GoalsPage, ReportsPage } from '@/pages/module-pages';
-import { SpreadsheetPage } from '@/features/spreadsheet/spreadsheet-page';
-import { AccountsPage } from '@/features/accounts/accounts-page';
-import { CardsPage } from '@/features/cards/cards-page';
-import { RecurringPage } from '@/features/recurring/recurring-page';
-import { TransactionsPage } from '@/features/transactions/transactions-page';
-import { SettingsPage } from '@/pages/settings-page';
+import { BudgetsPage, ReportsPage } from '@/pages/module-pages';
 import type { QueryClient } from '@tanstack/react-query';
+
+const DashboardPage = lazyRouteComponent(() => import('@/pages/dashboard-page'), 'DashboardPage');
+const SpreadsheetPage = lazyRouteComponent(
+  () => import('@/features/spreadsheet/spreadsheet-page'),
+  'SpreadsheetPage',
+);
+const AccountsPage = lazyRouteComponent(
+  () => import('@/features/accounts/accounts-page'),
+  'AccountsPage',
+);
+const CardsPage = lazyRouteComponent(() => import('@/features/cards/cards-page'), 'CardsPage');
+const RecurringPage = lazyRouteComponent(
+  () => import('@/features/recurring/recurring-page'),
+  'RecurringPage',
+);
+const TransactionsPage = lazyRouteComponent(
+  () => import('@/features/transactions/transactions-page'),
+  'TransactionsPage',
+);
+const SettingsPage = lazyRouteComponent(() => import('@/pages/settings-page'), 'SettingsPage');
+const GoalsPage = lazyRouteComponent(() => import('@/features/goals/goals-page'), 'GoalsPage');
 
 export interface RouterContext {
   queryClient: QueryClient;
@@ -135,7 +150,7 @@ const appLayoutRoute = createRoute({
   },
 });
 
-function makeAppRoute<const TPath extends string>(path: TPath, component: () => ReactElement) {
+function makeAppRoute<const TPath extends string>(path: TPath, component: RouteComponent) {
   return createRoute({
     getParentRoute: () => appLayoutRoute,
     path,

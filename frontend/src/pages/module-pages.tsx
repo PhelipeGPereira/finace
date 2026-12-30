@@ -1,4 +1,4 @@
-import { BarChart3, PiggyBank, Target } from 'lucide-react';
+import { BarChart3, Target } from 'lucide-react';
 import { PlaceholderPage } from '@/components/layout/placeholder-page';
 
 export function BudgetsPage() {
@@ -14,24 +14,6 @@ export function BudgetsPage() {
         'Rollover opcional de sobra',
         'Comparação planejado × realizado',
         'Sugestão a partir da média dos últimos meses',
-      ]}
-    />
-  );
-}
-
-export function GoalsPage() {
-  return (
-    <PlaceholderPage
-      title="Metas"
-      description="Reserva de emergência, viagem, entrada do apartamento."
-      icon={PiggyBank}
-      phase="F6"
-      planned={[
-        'Meta com valor-alvo e data opcional',
-        'Aportes vinculados a uma conta',
-        'Projeção de conclusão pelo ritmo atual',
-        'Reserva de emergência em meses de despesa',
-        'Progresso sem esconder o que já foi resgatado',
       ]}
     />
   );
