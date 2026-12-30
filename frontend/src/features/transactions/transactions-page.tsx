@@ -1,3 +1,4 @@
+import { addDays, todayCivil } from '@finace/shared';
 import { useUpdateTransaction } from '@/features/finance/hooks';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, useSearch } from '@tanstack/react-router';
@@ -17,7 +18,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, Fragment, type ReactNode } from 'react';
 import {
   formatCivilDate,
   monthPeriod,
@@ -138,24 +139,26 @@ function TransactionRow({ tx, onEdit }: { tx: TransactionDto; onEdit: () => void
       }}
       className="cursor-pointer border-b transition-colors last:border-b-0 hover:bg-surface-2/60 focus-visible:bg-surface-2/60 focus-visible:outline-none"
     >
-      <td className="whitespace-nowrap px-4 py-2.5 text-[13px] tabular text-fg-muted">
-        {formatCivilDate(tx.date)}
-      </td>
-
       <td className="px-4 py-2.5">
         <div className="flex items-center gap-2">
           <span
             className={cn(
-              'grid size-6 shrink-0 place-items-center rounded-full bg-surface-2',
+              'grid size-9 shrink-0 place-items-center rounded-full bg-surface-2',
               txTypeTone(tx) === 'income' && 'text-income',
               txTypeTone(tx) === 'expense' && 'text-expense',
             )}
+            // Cor da categoria no fundo; sem categoria, fica a cor do tipo.
+            style={
+              tx.category?.color
+                ? { backgroundColor: `${tx.category.color}26`, color: tx.category.color }
+                : undefined
+            }
             aria-hidden
           >
-            <Icon className="size-3.5" />
+            <Icon className="size-4" />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-[13px] font-medium text-fg">{tx.description}</p>
+            <p className="truncate text-sm font-medium text-fg">{tx.description}</p>
             <div className="flex items-center gap-1.5">
               {isTransfer && tx.destinationAccount ? (
                 <p className="truncate text-xs text-fg-muted">
@@ -220,7 +223,7 @@ function TransactionRow({ tx, onEdit }: { tx: TransactionDto; onEdit: () => void
           value={amount.value}
           tone={amount.tone}
           sign={tx.type === 'TRANSFER' ? 'auto' : 'always'}
-          className="text-[13px] font-medium"
+          className="text-sm font-semibold"
         />
       </td>
     </tr>
@@ -577,10 +580,7 @@ export function TransactionsPage() {
             <table className="w-full border-collapse text-left">
               <caption className="sr-only">Lista de lançamentos financeiros</caption>
               <thead>
-                <tr className="border-b bg-surface-2/40 text-xs uppercase tracking-wide text-fg-muted">
-                  <th scope="col" className="px-4 py-2 font-medium">
-                    Data
-                  </th>
+                <tr className="sr-only">
                   <th scope="col" className="px-4 py-2 font-medium">
                     Descrição
                   </th>
@@ -599,8 +599,21 @@ export function TransactionsPage() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((tx) => (
-                  <TransactionRow key={tx.id} tx={tx} onEdit={() => openEdit(tx)} />
+                {items.map((tx, index) => (
+                  <Fragment key={tx.id}>
+                    {tx.date !== items[index - 1]?.date && (
+                      <tr className="border-b bg-surface-2/60">
+                        <th
+                          scope="colgroup"
+                          colSpan={5}
+                          className="px-4 py-1.5 text-[13px] font-semibold text-fg"
+                        >
+                          {dayLabel(tx.date)}
+                        </th>
+                      </tr>
+                    )}
+                    <TransactionRow tx={tx} onEdit={() => openEdit(tx)} />
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -649,4 +662,18 @@ function MarkPaid({ id }: { id: string }) {
       Marcar como pago
     </Button>
   );
+}
+
+function dayLabel(iso: string): string {
+  const today = todayCivil();
+  if (iso === toISO(today)) return 'Hoje';
+  if (iso === toISO(addDays(today, -1))) return 'Ontem';
+  const text = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${iso}T00:00:00Z`));
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
