@@ -685,7 +685,7 @@ export function SpreadsheetPage() {
           </div>
         )}
 
-        <div className="border-t px-3 py-2">
+        <div className="pt-2">
           <PasteDialog accounts={accountItems} />
         </div>
 

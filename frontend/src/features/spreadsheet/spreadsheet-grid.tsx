@@ -662,7 +662,7 @@ export function SpreadsheetGrid({
         aria-rowcount={totalRowCount + 1}
         aria-colcount={visible.length + 1}
         aria-multiselectable="true"
-        className="relative h-[min(64vh,640px)] min-h-[280px] overflow-auto overscroll-contain focus-visible:outline-none"
+        className="relative max-h-[min(70vh,720px)] overflow-auto overscroll-contain focus-visible:outline-none"
         onKeyDown={handleGridKeyDown}
       >
         <div
@@ -802,7 +802,9 @@ export function SpreadsheetGrid({
                 aria-selected={isSelected}
                 data-row-id={rowId}
                 data-state={dataState}
-                className="sheet-row absolute left-0 top-0 flex border-b border-border/50"
+                className={`sheet-row absolute left-0 top-0 flex border-b border-border/50 ${
+                  isDraftRow ? 'bg-accent-subtle' : ''
+                }`}
                 style={{
                   height: GRID_ROW_HEIGHT,
                   width: layout.totalWidth,
@@ -817,7 +819,7 @@ export function SpreadsheetGrid({
                   style={{ width: SELECT_WIDTH, left: 0 }}
                 >
                   {isDraftRow ? (
-                    <span className="text-[10px] text-fg-muted/50" aria-hidden>
+                    <span className="text-base font-semibold text-accent" aria-hidden>
                       +
                     </span>
                   ) : (

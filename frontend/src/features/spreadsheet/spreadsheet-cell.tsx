@@ -304,7 +304,7 @@ function DisplayValue({
           {tx.description}
         </span>
       ) : (
-        <span className="truncate italic text-fg-muted/60">Novo lançamento…</span>
+        <span className="truncate text-fg-muted">Digite aqui um novo lançamento…</span>
       );
     case 'category':
       if (tx.type === 'TRANSFER') return <span className="text-fg-muted/70">—</span>;
